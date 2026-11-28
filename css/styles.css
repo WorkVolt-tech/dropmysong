@@ -2942,3 +2942,131 @@ select:hover {
 .karaoke-tv-connection.disconnected .karaoke-tv-connection-dot {
   background: #758399;
 }
+
+
+/* Device safe areas: notches, Dynamic Island, punch-hole cameras and gesture bars.
+   Preserve the existing desktop layout (these insets are zero in normal browsers). */
+:root {
+  --dms-safe-top: env(safe-area-inset-top, 0px);
+  --dms-safe-right: env(safe-area-inset-right, 0px);
+  --dms-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --dms-safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* All primary page content stays clear of camera cutouts in portrait AND landscape. */
+.guest-shell {
+  padding-top: calc(28px + var(--dms-safe-top));
+  padding-right: calc(18px + var(--dms-safe-right));
+  padding-bottom: calc(70px + var(--dms-safe-bottom));
+  padding-left: calc(18px + var(--dms-safe-left));
+}
+.host-shell {
+  width: min(1180px, calc(100% - 24px));
+  padding-top: calc(20px + var(--dms-safe-top));
+  padding-right: var(--dms-safe-right);
+  padding-bottom: calc(42px + var(--dms-safe-bottom));
+  padding-left: var(--dms-safe-left);
+}
+.login-shell {
+  padding-top: calc(20px + var(--dms-safe-top));
+  padding-right: calc(20px + var(--dms-safe-right));
+  padding-bottom: calc(20px + var(--dms-safe-bottom));
+  padding-left: calc(20px + var(--dms-safe-left));
+}
+.dashboard-main {
+  padding-right: calc(30px + var(--dms-safe-right));
+  padding-left: calc(30px + var(--dms-safe-left));
+  padding-bottom: calc(30px + var(--dms-safe-bottom));
+}
+.sidebar {
+  padding-top: calc(22px + var(--dms-safe-top));
+  padding-right: calc(16px + var(--dms-safe-right));
+  padding-bottom: calc(22px + var(--dms-safe-bottom));
+  padding-left: calc(16px + var(--dms-safe-left));
+}
+.karaoke-tv-shell {
+  padding-top: calc(clamp(10px, 1.35vw, 24px) + var(--dms-safe-top));
+  padding-right: calc(clamp(10px, 1.35vw, 24px) + var(--dms-safe-right));
+  padding-bottom: calc(clamp(10px, 1.35vw, 24px) + var(--dms-safe-bottom));
+  padding-left: calc(clamp(10px, 1.35vw, 24px) + var(--dms-safe-left));
+}
+
+/* Full-screen dialogs never place close controls under the status bar or home bar. */
+.modal-backdrop,
+.karaoke-ready-alert {
+  padding-top: calc(22px + var(--dms-safe-top));
+  padding-right: calc(20px + var(--dms-safe-right));
+  padding-bottom: calc(22px + var(--dms-safe-bottom));
+  padding-left: calc(20px + var(--dms-safe-left));
+  overflow-y: auto;
+}
+.qr-modal-card,
+.karaoke-ready-card {
+  max-height: calc(100dvh - var(--dms-safe-top) - var(--dms-safe-bottom) - 44px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 980px) {
+  /* Sticky DJ navigation includes its own top inset, so its tabs remain tappable. */
+  .sidebar {
+    padding-top: calc(9px + var(--dms-safe-top));
+    padding-right: calc(12px + var(--dms-safe-right));
+    padding-bottom: 9px;
+    padding-left: calc(12px + var(--dms-safe-left));
+    scroll-padding-inline: calc(12px + var(--dms-safe-left)) calc(12px + var(--dms-safe-right));
+  }
+  .dashboard-main {
+    padding-right: calc(18px + var(--dms-safe-right));
+    padding-left: calc(18px + var(--dms-safe-left));
+  }
+}
+@media (max-width: 720px) {
+  .dashboard-main {
+    padding-right: calc(11px + var(--dms-safe-right));
+    padding-bottom: calc(38px + var(--dms-safe-bottom));
+    padding-left: calc(11px + var(--dms-safe-left));
+  }
+}
+@media (max-width: 560px) {
+  .guest-shell {
+    padding-top: calc(18px + var(--dms-safe-top));
+    padding-right: calc(12px + var(--dms-safe-right));
+    padding-bottom: calc(52px + var(--dms-safe-bottom));
+    padding-left: calc(12px + var(--dms-safe-left));
+  }
+  .host-shell {
+    padding-top: calc(8px + var(--dms-safe-top));
+  }
+}
+@media (max-width: 430px) {
+  .dashboard-main {
+    padding-right: calc(8px + var(--dms-safe-right));
+    padding-left: calc(8px + var(--dms-safe-left));
+  }
+}
+@media (max-width: 400px) {
+  .guest-shell {
+    padding-right: calc(9px + var(--dms-safe-right));
+    padding-left: calc(9px + var(--dms-safe-left));
+  }
+}
+@media (max-height: 700px) {
+  /* Landscape phones have little vertical room; keep the karaoke screen compact. */
+  .karaoke-tv-shell {
+    padding-top: calc(8px + var(--dms-safe-top));
+    padding-bottom: calc(8px + var(--dms-safe-bottom));
+  }
+}
+@media (pointer: coarse) {
+  /* Links and close controls remain large enough for fingers, not hidden by cutouts. */
+  .header-actions a,
+  .topbar-controls a,
+  .host-top-actions a,
+  .sidebar a,
+  .host-request-links a,
+  .qr-modal-card button,
+  .karaoke-ready-alert button {
+    min-height: 44px;
+  }
+}
