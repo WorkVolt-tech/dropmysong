@@ -43,19 +43,20 @@ export default function GuestRequestForm({ event, slug, language }) {
       try {
         const [opt,vis] = await Promise.all([
           supabase.from('dropmysong_event_options')
-            .select('karaoke_enabled,tips_enabled,tip_options,paypal_enabled,etransfer_enabled')
+            .select('requests_enabled,karaoke_enabled,tips_enabled,tip_options,paypal_enabled,etransfer_enabled')
             .eq('id',event.id).limit(1),
           supabase.rpc('get_event_tip_visibility',{p_event_id:event.id}),
         ]);
         if (!active || opt.error || vis.error) return;
         const o = opt.data?.[0] || {};
         const next = {
-          karaoke_enabled:o.karaoke_enabled ?? true,
+          requests_enabled:o.requests_enabled ?? event.requests_enabled,
+          karaoke_enabled:o.karaoke_enabled ?? event.karaoke_enabled,
           tips_enabled:o.tips_enabled ?? event.tips_enabled,
           tips_visible:vis.data?.[0]?.tips_visible !== false,
           tip_options:Array.isArray(o.tip_options) ? o.tip_options : [5,10,15,20],
-          paypal_enabled:true,
-          etransfer_enabled:true,
+          paypal_enabled:o.paypal_enabled === true,
+          etransfer_enabled:o.etransfer_enabled === true,
         };
         setOptions(previous => previous && JSON.stringify(previous)===JSON.stringify(next) ? previous : next);
       } catch (error) {
@@ -181,7 +182,15 @@ export default function GuestRequestForm({ event, slug, language }) {
   const change=(key,value)=>setFields(old=>({...old,[key]:value}));
   const visible=options?.tips_visible !== false;
   const required=visible && !!options?.tips_enabled;
-  const enabled=mode==='karaoke'?options?.karaoke_enabled !== false:event.requests_enabled !== false;
+  const enabled=mode==='karaoke'?options?.karaoke_enabled !== false:options?.requests_enabled !== false;
+
+  useEffect(() => {
+    if (options?.karaoke_enabled === false && mode === 'karaoke') setMode('song');
+  }, [options?.karaoke_enabled, mode]);
+
+  useEffect(() => {
+    if (options?.tips_visible === false) { setAmount(0); setMethod(''); }
+  }, [options?.tips_visible]);
 
   useEffect(() => {
     const params=new URLSearchParams(window.location.search);
@@ -275,7 +284,7 @@ export default function GuestRequestForm({ event, slug, language }) {
   async function submit(e) {
     e.preventDefault();
     setNotice('');
-    if (!options) return;
+    if (!options || !enabled) return;
     const artist=fields.artist.trim(), song=fields.song.trim(), name=fields.name.trim();
     const url=fields.url.trim();
     if ((!artist || !song) && !url) return setNotice(t.missing);
@@ -326,7 +335,7 @@ export default function GuestRequestForm({ event, slug, language }) {
   return <section className="react-guest-form" aria-label={t.songRequest}>
     <div className="request-types">
       <button type="button" className={mode==='song'?'active':''} onClick={()=>setMode('song')}>{t.songRequest}</button>
-      <button type="button" className={mode==='karaoke'?'active':''} onClick={()=>setMode('karaoke')}>{t.karaoke}</button>
+      {options?.karaoke_enabled !== false && <button type="button" className={mode==='karaoke'?'active':''} onClick={()=>setMode('karaoke')}>{t.karaoke}</button>}
     </div>
     {!options ? <p><a href={guestHref}>{t.full} →</a></p> : !enabled ? <p role="status">{t.paused}</p> :
     <form onSubmit={submit}>
