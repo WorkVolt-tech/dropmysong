@@ -8,6 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Drop My Song" />
+  <script>
+    // Older home-screen installations may still start here.
+    // Those launches belong in the DJ login; a deliberate ?join=1 still opens the event chooser.
+    if ((window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
+        && new URLSearchParams(location.search).get('join') !== '1') {
+      location.replace('./dj.html');
+    }
+  </script>
   <title>Drop My Song — Open App</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./assets/icon-192.png" />
