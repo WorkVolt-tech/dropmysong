@@ -1,6 +1,8 @@
 // Install prompt for the existing Drop My Song PWA.
 // This module never changes payment, karaoke, or request behavior.
 const current = new URL(location.href);
+// Only the DJ sees the in-app install control; guests and MCs never do.
+const isDjPage = /\/dj\.html$/.test(current.pathname);
 const isGuestPage = /(?:\/|\/index\.html|\/app\.html)$/.test(current.pathname);
 const eventCode = current.searchParams.get('event');
 if (isGuestPage && eventCode && /^[a-z0-9][a-z0-9-]{0,100}$/i.test(eventCode)) {
@@ -85,8 +87,9 @@ async function install() {
 }
 
 function showBanner() {
-  if (isInstalled() || banner || dismissed() ||
-      document.body?.classList.contains('karaoke-tv-body')) return;
+  const dashboard = document.querySelector('#dashboardView');
+  if (!isDjPage || !dashboard || dashboard.classList.contains('hidden') ||
+      isInstalled() || banner || dismissed()) return;
   banner = document.createElement('aside');
   banner.id = 'dropmysong-install-banner';
   banner.setAttribute('aria-label', language() === 'fr' ? 'Installer l’application' : 'Install app');
@@ -126,5 +129,21 @@ window.addEventListener('appinstalled', () => {
   removeBanner();
   closeModal();
 });
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showBanner, { once: true });
-else showBanner();
+// The DJ dashboard is hidden until sign-in. Wait for it to become visible,
+// so the install control is only shown to the signed-in DJ.
+function initializeInstallControl() {
+  if (!isDjPage) return;
+  const dashboard = document.querySelector('#dashboardView');
+  if (!dashboard) return;
+  const observer = new MutationObserver(() => {
+    if (dashboard.classList.contains('hidden')) removeBanner();
+    else showBanner();
+  });
+  observer.observe(dashboard, { attributes: true, attributeFilter: ['class'] });
+  showBanner();
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeInstallControl, { once: true });
+} else {
+  initializeInstallControl();
+}
