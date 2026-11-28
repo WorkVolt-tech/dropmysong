@@ -1,7 +1,10 @@
 {
+  "id": "/",
   "name": "Drop My Song by DJ Maxo",
   "short_name": "Drop My Song",
-  "start_url": "./index.html",
+  "description": "Request music at events and manage the queue with DJ Maxo.",
+  "start_url": "./launch.html",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#030508",
   "theme_color": "#05070b",
@@ -15,6 +18,41 @@
       "src": "./assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Join an event",
+      "short_name": "Join",
+      "url": "./launch.html",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "DJ Dashboard",
+      "short_name": "DJ",
+      "url": "./dj.html",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "MC / Host",
+      "short_name": "Host",
+      "url": "./host.html",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
