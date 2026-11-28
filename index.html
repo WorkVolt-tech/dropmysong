@@ -7,6 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Drop My Song" />
+  <script>
+    // Existing installed shortcuts may still open the old guest URL.
+    // Send only app launches without an event code to the DJ login.
+    if ((window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
+        && !new URLSearchParams(location.search).has('event')) {
+      location.replace('./dj.html');
+    }
+  </script>
   <title>Drop My Song — Request Music & Karaoke</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./assets/icon-192.png" />
