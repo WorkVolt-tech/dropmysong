@@ -87,3 +87,31 @@ h1 span { color: #00c2ff; }
 .dj-queue-item{flex-wrap:wrap}.dj-song-controls{display:flex;flex-wrap:wrap;gap:7px;width:100%;border-top:1px solid #344765;padding-top:9px}.dj-song-controls button{border:1px solid #4861a1;background:#182c56;color:#f7f9ff;border-radius:8px;padding:7px 10px;font-weight:700;cursor:pointer}.dj-song-controls button:disabled{opacity:.4;cursor:not-allowed}.dj-song-controls button:hover:not(:disabled){border-color:#00c2ff}
 
 .dj-transfer-confirm{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #344765;padding-top:9px;font-size:12px;color:#c7d8eb}.dj-transfer-confirm button{background:#1c3f8f;border:1px solid #00c2ff;color:#fff;border-radius:8px;padding:8px 11px;font-weight:700;cursor:pointer}.dj-transfer-confirm button:disabled{opacity:.5;cursor:wait}
+
+
+/* Installed React app: keep all navigation and controls clear of device cameras. */
+.app-shell {
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-right: calc(22px + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(22px + env(safe-area-inset-left, 0px));
+}
+@media (max-width: 620px) {
+  .app-shell {
+    padding-top: calc(24px + env(safe-area-inset-top, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  }
+}
+@media (pointer: coarse) {
+  .language-select button,
+  .module-link,
+  .request-types button,
+  .react-tip-options button,
+  .dj-event-actions a,
+  .dj-song-controls button,
+  .alert-enable {
+    min-height: 44px;
+  }
+}
