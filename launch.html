@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070b" />
+  <meta name="description" content="Open Drop My Song by DJ Maxo. Join an event, send music requests, or open the DJ dashboard." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Drop My Song" />
+  <title>Drop My Song — Open App</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <style>
+    .launch-shell { width:min(560px,100%); min-height:100dvh; padding:clamp(26px,7vh,74px) 20px 70px; margin:auto; display:flex; flex-direction:column; gap:20px; }
+    .launch-brand { text-align:center; }
+    .launch-brand img { display:block; width:min(310px,82vw); height:auto; margin:0 auto 14px; }
+    .launch-brand h1 { font-size:clamp(1.6rem,6vw,2.4rem); margin:0; }
+    .launch-brand p { color:var(--muted); line-height:1.55; }
+    .launch-card { padding:23px; }
+    .launch-card h2 { margin:0 0 10px; font-size:1.15rem; }
+    .launch-card p { color:var(--muted); font-size:.92rem; line-height:1.55; }
+    .launch-actions { display:flex; flex-direction:column; gap:12px; }
+    .launch-actions a { display:block; text-align:center; text-decoration:none; }
+    .launch-form { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+    .launch-form label { display:block; font-size:.85rem; font-weight:700; color:#d7deea; }
+    .launch-form input { margin-top:8px; }
+    .launch-card [hidden] { display:none!important; }
+    #joinError { margin:0; color:#ffb7c4; font-size:.85rem; }
+    .launch-foot { text-align:center; font-size:.8rem; color:var(--muted); }
+    @media (display-mode: standalone) { .launch-foot { padding-bottom:env(safe-area-inset-bottom); } }
+  </style>
+</head>
+<body class="guest-body">
+  <main class="launch-shell">
+    <header class="launch-brand">
+      <img src="./assets/drop-my-song-logo.png" alt="Drop My Song by DJ Maxo" />
+      <h1>Welcome to Drop My Song</h1>
+      <p>Request music at an event, or manage requests as a DJ.</p>
+    </header>
+    <section class="panel launch-card" aria-labelledby="joinTitle">
+      <h2 id="joinTitle">Request a song</h2>
+      <p>Use an event link or enter the event code provided by your DJ.</p>
+      <div class="launch-actions">
+        <a id="continueEvent" class="primary-button" href="#" hidden>Continue last event</a>
+      </div>
+      <form id="joinForm" class="launch-form">
+        <label for="eventCode">Event code or guest link
+          <input id="eventCode" name="event" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="e.g. music-test-2026-11-28" required />
+        </label>
+        <button class="primary-button" type="submit">Join event</button>
+        <p id="joinError" role="alert" hidden></p>
+      </form>
+    </section>
+    <section class="panel launch-card" aria-label="Event staff access">
+      <h2>Working the event?</h2>
+      <div class="launch-actions">
+        <a class="secondary-button" href="./dj.html">Open DJ Dashboard</a>
+        <a class="ghost-button" href="./host.html">Open MC / Host Access</a>
+      </div>
+    </section>
+    <p class="launch-foot">An internet connection is required to send and manage requests.</p>
+  </main>
+  <script>
+    (() => {
+      const last = localStorage.getItem('dropmysong_recent_event_slug') || '';
+      const recent = document.getElementById('continueEvent');
+      if (/^[a-z0-9][a-z0-9-]{0,100}$/.test(last)) {
+        recent.href = './index.html?event=' + encodeURIComponent(last);
+        recent.hidden = false;
+      }
+      const form = document.getElementById('joinForm');
+      const input = document.getElementById('eventCode');
+      const error = document.getElementById('joinError');
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        let value = input.value.trim();
+        try {
+          if (/^https?:\/\//i.test(value)) {
+            const url = new URL(value);
+            value = url.searchParams.get('event') || '';
+          }
+        } catch {}
+        value = value.toLowerCase().trim();
+        if (!/^[a-z0-9][a-z0-9-]{0,100}$/.test(value)) {
+          error.textContent = 'Enter a valid event code or a guest link containing ?event=.';
+          error.hidden = false;
+          return;
+        }
+        localStorage.setItem('dropmysong_recent_event_slug', value);
+        window.location.assign('./index.html?event=' + encodeURIComponent(value));
+      });
+    })();
+  </script>
+  <script type="module" src="./js/register-sw.js"></script>
+</body>
+</html>
