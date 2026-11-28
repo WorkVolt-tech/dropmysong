@@ -48,9 +48,9 @@ function showInstructions() {
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
   modal.setAttribute('aria-label', fr ? 'Installer Drop My Song' : 'Install Drop My Song');
-  modal.style.cssText = 'position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(8px)';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:100002;display:grid;place-items:center;overflow-y:auto;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:rgba(0,0,0,.78);backdrop-filter:blur(8px)';
   const panel = document.createElement('section');
-  panel.style.cssText = 'width:min(390px,100%);padding:24px;background:#0e1725;border:1px solid rgba(0,194,255,.45);border-radius:18px;box-shadow:0 20px 70px #000a;color:#f7f9ff;font:15px/1.6 system-ui,sans-serif';
+  panel.style.cssText = 'width:min(390px,100%);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 40px);overflow-y:auto;padding:24px;background:#0e1725;border:1px solid rgba(0,194,255,.45);border-radius:18px;box-shadow:0 20px 70px #000a;color:#f7f9ff;font:15px/1.6 system-ui,sans-serif';
   const title = document.createElement('h2');
   title.textContent = fr ? 'Installer Drop My Song' : 'Install Drop My Song';
   title.style.cssText = 'margin:0 0 10px;font-size:22px';
