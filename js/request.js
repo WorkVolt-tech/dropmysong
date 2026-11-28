@@ -625,6 +625,13 @@ function setRequestType(type, updateUrl = true) {
 
 function syncAvailability() {
   if (!publicEvent) return;
+  const karaokeAllowed = publicEvent.karaoke_enabled !== false;
+  // Song-only events get a single clean request form, not an unusable karaoke tab.
+  document.querySelector('.request-mode-switch')?.classList.toggle('hidden', !karaokeAllowed);
+  if (!karaokeAllowed && requestType === 'karaoke') {
+    setRequestType('song');
+    return;
+  }
   clearNotice();
   const enabled = requestType === 'karaoke' ? publicEvent.karaoke_enabled : publicEvent.requests_enabled;
   if (!enabled) {
@@ -649,7 +656,7 @@ async function refreshEventSettings() {
     const [base, options, visibility] = await Promise.all([
       supabase.rpc('get_public_event', { p_slug:eventSlug }),
       supabase.from('dropmysong_event_options')
-        .select('requests_enabled,karaoke_enabled,tips_enabled,tip_options,paypal_enabled,etransfer_enabled')
+        .select('requests_enabled,karaoke_enabled,tips_enabled,tip_options,paypal_enabled,paypal_me_url,etransfer_enabled,etransfer_email')
         .eq('id',eventId).limit(1),
       supabase.rpc('get_event_tip_visibility', { p_event_id:eventId }),
     ]);
@@ -664,10 +671,11 @@ async function refreshEventSettings() {
       ...baseRow,
       ...(optionRow || {}),
       tips_visible:visible,
-      paypal_enabled:true,
-      etransfer_enabled:true,
-      paypal_me_url:PAYPAL_ME_URL,
-      etransfer_email:ETRANSFER_EMAIL,
+      // Respect the event payment toggles: no payment providers on free-only events.
+      paypal_enabled:optionRow?.paypal_enabled === true,
+      etransfer_enabled:optionRow?.etransfer_enabled === true,
+      paypal_me_url:optionRow?.paypal_me_url || PAYPAL_ME_URL,
+      etransfer_email:optionRow?.etransfer_email || ETRANSFER_EMAIL,
     };
     const keys = ['requests_enabled','karaoke_enabled','tips_enabled','tips_visible','tip_options','paypal_enabled','etransfer_enabled'];
     const changed = keys.some(key => JSON.stringify(old[key]) !== JSON.stringify(next[key]));
@@ -737,12 +745,11 @@ async function loadEvent() {
     ? visibilityRows[0].tips_visible !== false
     : true;
 
-  // Drop My Song is currently for DJ Maxo, so payment destinations are global
-  // rather than saved separately on every event.
-  publicEvent.paypal_enabled = true;
-  publicEvent.paypal_me_url = PAYPAL_ME_URL;
-  publicEvent.etransfer_enabled = true;
-  publicEvent.etransfer_email = ETRANSFER_EMAIL;
+  // Respect event-level provider toggles. A free-only event must not expose payment.
+  publicEvent.paypal_enabled = publicEvent.paypal_enabled === true;
+  publicEvent.paypal_me_url = publicEvent.paypal_me_url || PAYPAL_ME_URL;
+  publicEvent.etransfer_enabled = publicEvent.etransfer_enabled === true;
+  publicEvent.etransfer_email = publicEvent.etransfer_email || ETRANSFER_EMAIL;
 
   renderEventBanner();
   syncAvailability();
@@ -821,6 +828,14 @@ form.addEventListener('submit', async event => {
   const activeModeButton = requestModeButtons.find(button => button.classList.contains('active'));
   const submissionType = activeModeButton?.dataset.requestType === 'karaoke' ? 'karaoke' : 'song';
   requestType = submissionType;
+  if (submissionType === 'karaoke' && publicEvent?.karaoke_enabled === false) {
+    showNotice(t('notice.karaokePaused'), 'error');
+    return;
+  }
+  if (submissionType === 'song' && publicEvent?.requests_enabled === false) {
+    showNotice(t('notice.songPaused'), 'error');
+    return;
+  }
 
   let artist = artistInput.value.trim();
   let song = songInput.value.trim();
