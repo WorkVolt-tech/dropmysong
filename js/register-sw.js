@@ -1,3 +1,5 @@
+import './install-app.js';
+
 const UPDATE_CHECK_INTERVAL = 5 * 60 * 1000;
 const UPDATE_FOCUS_COOLDOWN = 60 * 1000;
 
