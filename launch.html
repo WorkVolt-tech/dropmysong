@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="stylesheet" href="./css/styles.css" />
   <style>
-    .launch-shell { width:min(560px,100%); min-height:100dvh; padding:clamp(26px,7vh,74px) 20px 70px; margin:auto; display:flex; flex-direction:column; gap:20px; }
+    .launch-shell { width:min(560px,100%); min-height:100dvh; padding:calc(clamp(26px,7vh,74px) + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(70px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px)); margin:auto; display:flex; flex-direction:column; gap:20px; }
     .launch-brand { text-align:center; }
     .launch-brand img { display:block; width:min(310px,82vw); height:auto; margin:0 auto 14px; }
     .launch-brand h1 { font-size:clamp(1.6rem,6vw,2.4rem); margin:0; }
@@ -30,7 +30,7 @@
     .launch-card [hidden] { display:none!important; }
     #joinError { margin:0; color:#ffb7c4; font-size:.85rem; }
     .launch-foot { text-align:center; font-size:.8rem; color:var(--muted); }
-    @media (display-mode: standalone) { .launch-foot { padding-bottom:env(safe-area-inset-bottom); } }
+    @media (display-mode: standalone) { .launch-foot { padding-bottom:0; } }
   </style>
 </head>
 <body class="guest-body">
