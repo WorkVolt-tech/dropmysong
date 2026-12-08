@@ -518,7 +518,10 @@ function formatYoutubeDuration(iso = '') {
 
 function renderYoutubeResults(results = []) {
   if (!results.length) {
-    youtubeSearchResults.innerHTML = `<div class="empty-state">${escapeHtml(t('dashboard.youtubeNoResults'))}</div>`;
+    const emptyMessage = getLanguage() === 'fr'
+      ? 'Aucune version karaoké trouvée. Essayez un autre artiste ou titre.'
+      : 'No karaoke versions found. Try another artist or song title.';
+    youtubeSearchResults.innerHTML = `<div class="empty-state">${escapeHtml(emptyMessage)}</div>`;
     return;
   }
 
