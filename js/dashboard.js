@@ -573,7 +573,7 @@ function renderYoutubeResults(results = []) {
   });
 }
 
-const YOUTUBE_CACHE_KEY = 'dropmysong-youtube-cache-v1';
+const YOUTUBE_CACHE_KEY = 'dropmysong-youtube-cache-v2-karaoke-only';
 const YOUTUBE_CACHE_TTL = 24 * 60 * 60 * 1000;
 const YOUTUBE_CACHE_MAX = 80;
 
@@ -636,9 +636,9 @@ async function runYoutubeSearch(query) {
     showYoutubeSearchNotice(error?.message || t('dashboard.youtubeSearchFailed'), 'error');
     return;
   }
-  if (data.error) {
+  if (data.error || data.karaoke_only !== true) {
     youtubeSearchResults.innerHTML = '';
-    showYoutubeSearchNotice(data.error, 'error');
+    showYoutubeSearchNotice(data.error || t('dashboard.youtubeSearchFailed'), 'error');
     return;
   }
 
