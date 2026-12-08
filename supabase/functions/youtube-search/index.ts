@@ -99,6 +99,26 @@ async function validatedVideoDetails(ids: string[]) {
   );
 }
 
+function normalizedWords(text: string) {
+  return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+// YouTube has no built-in karaoke-only flag. Require a recognizable karaoke
+// version in the title, an explicit backing-track label, or a karaoke publisher.
+// An ordinary video is never accepted just because the search query said karaoke.
+function isKaraokeVideo(video: { title?: string; channel?: string }) {
+  const title = normalizedWords(video.title || '');
+  const channel = normalizedWords(video.channel || '');
+  if (/\b(reaction|tutorial|how to|review|prank|challenge|lesson|explained|live concert|live performance)\b/.test(title)) return false;
+  if (/\b(official music video|official video|original music video|lyric video|lyrics video)\b/.test(title)
+      && !/\bkaraoke\b/.test(title)) return false;
+
+  const explicitKaraoke = /\bkaraoke\b/.test(title);
+  const backingTrack = /\b(backing track|instrumental with lyrics|instrumental lyrics|sing along instrumental|minus one vocals)\b/.test(title);
+  const karaokePublisher = /\b(karaoke|karafun|sing king|zoom karaoke|party tyme|the karaoke channel)\b/.test(channel);
+  return explicitKaraoke || backingTrack || karaokePublisher;
+}
+
 export default {
   async fetch(req: Request) {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -154,11 +174,14 @@ export default {
       const query = (body.query || '').trim().slice(0, 180);
       if (!query) return json({ error: 'Search query is required' }, 400);
 
+      // Enforce the karaoke search term even when the DJ edits the search box.
+      // Fetch more candidates, then return only recognizable karaoke versions.
+      const karaokeQuery = `${query.replace(/\bkaraok[eé]\b/gi, '').trim()} karaoke`.trim();
       const search = await youtube('search', {
         part: 'snippet',
         type: 'video',
-        maxResults: '8',
-        q: query,
+        maxResults: '30',
+        q: karaokeQuery,
         videoEmbeddable: 'true',
         videoSyndicated: 'true',
         safeSearch: 'moderate',
@@ -171,11 +194,15 @@ export default {
 
       const validated = await validatedVideoDetails(ids);
       const rank = new Map(ids.map((id: string, index: number) => [id, index]));
-      validated.sort((a: any, b: any) => (rank.get(a.video_id) ?? 999) - (rank.get(b.video_id) ?? 999));
+      const karaokeOnly = validated
+        .filter(isKaraokeVideo)
+        .sort((a: any, b: any) => (rank.get(a.video_id) ?? 999) - (rank.get(b.video_id) ?? 999))
+        .slice(0, 8);
 
       return json({
         query,
-        results: validated,
+        results: karaokeOnly,
+        karaoke_only: true,
         filtered_for_embedding: true,
       });
     } catch (error: any) {
