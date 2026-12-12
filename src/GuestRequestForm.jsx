@@ -185,8 +185,12 @@ export default function GuestRequestForm({ event, slug, language }) {
   const enabled=mode==='karaoke'?options?.karaoke_enabled !== false:options?.requests_enabled !== false;
 
   useEffect(() => {
-    if (options?.karaoke_enabled === false && mode === 'karaoke') setMode('song');
-  }, [options?.karaoke_enabled, mode]);
+    if (options?.requests_enabled === false && options?.karaoke_enabled !== false && mode !== 'karaoke') {
+      setMode('karaoke');
+    } else if (options?.karaoke_enabled === false && options?.requests_enabled !== false && mode !== 'song') {
+      setMode('song');
+    }
+  }, [options?.requests_enabled, options?.karaoke_enabled, mode]);
 
   useEffect(() => {
     if (options?.tips_visible === false) { setAmount(0); setMethod(''); }
