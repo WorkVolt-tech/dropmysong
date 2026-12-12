@@ -54,7 +54,7 @@ export default {
 
     const { data: requestRow, error: requestError } = await admin
       .from('song_requests')
-      .select('id,event_id,request_type,artist,song,requester_name,status,guest_token')
+      .select('id,event_id,request_type,artist,song,requester_name,status,singer_confirmed_at,guest_token')
       .eq('id', body.request_id)
       .maybeSingle();
 
@@ -63,6 +63,13 @@ export default {
     }
     if (requestRow.request_type !== 'karaoke' || requestRow.status !== 'playing') {
       return Response.json({ error: 'Karaoke request is not ready' }, { status: 409, headers: corsHeaders });
+    }
+    // Do not re-push an already acknowledged singer. Recall explicitly resets
+    // singer_confirmed_at, allowing a new notification for that new call.
+    if (requestRow.singer_confirmed_at) {
+      return Response.json({ sent: 0, acknowledged: true }, {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const { data: eventRow } = await admin
