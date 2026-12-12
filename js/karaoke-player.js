@@ -419,7 +419,12 @@ async function loadEvent() {
 
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData.session) {
-    showNotice('Sign in to the DJ Dashboard first, then open Karaoke TV again.');
+    showNotice('Karaoke TV is not signed in on this device. Sign in here as the DJ, then reopen Karaoke TV.');
+    const signin = document.createElement('a');
+    signin.href = './dj.html';
+    signin.textContent = 'Open DJ Login';
+    signin.style.cssText = 'display:inline-block;margin-left:12px;color:#82e6ff;font-weight:800;min-height:44px';
+    notice.append(' ', signin);
     return false;
   }
 
