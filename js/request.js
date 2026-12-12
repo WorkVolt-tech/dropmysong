@@ -78,7 +78,10 @@ function karaokeAckKey(id) {
 }
 
 function rememberKaraokeAcknowledgment(id, timestamp) {
-  const time = Date.parse(timestamp || '') || Date.now();
+  let saved = acknowledgedKaraokeCalls.get(id) || 0;
+  try { saved = Math.max(saved, Number(sessionStorage.getItem(karaokeAckKey(id))) || 0); } catch {}
+  // A late response from an older poll must not overwrite a newer confirmation.
+  const time = Math.max(saved, Date.parse(timestamp || '') || Date.now());
   acknowledgedKaraokeCalls.set(id, time);
   try { sessionStorage.setItem(karaokeAckKey(id), String(time)); } catch {}
 }
