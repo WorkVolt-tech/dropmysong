@@ -469,7 +469,7 @@ async function refreshStage() {
     singerName.textContent = '—';
     songTitle.textContent = 'Waiting for a karaoke request…';
     videoHint.textContent = '';
-    stopVideo();
+    stopVideo(Boolean(pendingPlayRequestId));
   } else {
     singerName.textContent = current.requester_name || 'Singer';
     songTitle.textContent = `${current.artist} — ${current.song}`;
@@ -477,7 +477,10 @@ async function refreshStage() {
     const source = current.karaoke_video_url || current.song_url || '';
     const playable = await loadVideo(source);
     if (playable) {
-      if (!youtubePlayerReady) setTvState('called');
+      if (pendingPlayRequestId === currentRequestId && youtubePlayerReady) {
+        pendingPlayRequestId = '';
+        attemptPlayback();
+      }
     } else {
       videoHint.textContent = 'No YouTube karaoke video is assigned yet. Set one from the DJ Dashboard.';
     }
@@ -489,7 +492,20 @@ async function refreshStage() {
 
 function handleKaraokeControl(message) {
   if (!message || !['play', 'pause', 'restart', 'stop'].includes(message.action)) return;
-  if (message.event_id !== eventId || message.request_id !== currentRequestId) return;
+  if (message.event_id !== eventId) return;
+
+  if (message.request_id !== currentRequestId) {
+    // The DJ can press Start before the TV receives the singer status update.
+    // Reload the queue instead of permanently dropping that play command.
+    if (message.action === 'play' || message.action === 'restart') {
+      pendingPlayRequestId = message.request_id;
+      void refreshStage();
+      setTimeout(() => {
+        if (pendingPlayRequestId === message.request_id) void refreshStage();
+      }, 1200);
+    }
+    return;
+  }
 
   if (!youtubePlayerReady || !youtubePlayer) {
     if (message.action === 'play' || message.action === 'restart') {
@@ -499,35 +515,24 @@ function handleKaraokeControl(message) {
     return;
   }
 
-  try {
-    if (message.action === 'play') {
-      youtubePlayer.playVideo();
-      setTvState('starting');
-      return;
-    }
+  if (message.action === 'play' || message.action === 'restart') {
+    attemptPlayback(message.action === 'restart');
+    return;
+  }
 
+  clearTimeout(playStartTimer);
+  try {
     if (message.action === 'pause') {
       youtubePlayer.pauseVideo();
       setTvState('paused');
-      return;
-    }
-
-    if (message.action === 'restart') {
-      youtubePlayer.seekTo(0, true);
-      youtubePlayer.playVideo();
-      setTvState('starting');
-      return;
-    }
-
-    if (message.action === 'stop') {
+    } else if (message.action === 'stop') {
       youtubePlayer.pauseVideo();
       youtubePlayer.seekTo(0, true);
       setTvState('stopped');
     }
-  } catch {
-    if (message.action === 'play' || message.action === 'restart') {
-      pendingPlayRequestId = message.request_id;
-    }
+    sendRemoteHeartbeat();
+  } catch (error) {
+    console.warn('TV karaoke control failed:', error);
   }
 }
 
@@ -539,6 +544,12 @@ function sendRemoteHeartbeat() {
     payload: {
       event_id: eventId,
       request_id: currentRequestId || null,
+      playback_state: stateBadge.classList.contains('playing') ? 'playing' :
+        stateBadge.classList.contains('blocked') ? 'blocked' :
+        stateBadge.classList.contains('fallback') ? 'fallback' :
+        stateBadge.classList.contains('starting') ? 'starting' :
+        stateBadge.classList.contains('called') ? 'ready' :
+        stateBadge.classList.contains('paused') ? 'paused' : 'idle',
       sent_at: Date.now(),
     },
   }).catch(() => {});
@@ -586,6 +597,12 @@ function startRealtime() {
   startRemoteControl();
 }
 
+manualPlayButton.addEventListener('click', () => {
+  // This local TV button supplies the user activation required on devices
+  // that block scripted YouTube playback from a remote DJ/MC command.
+  attemptPlayback(stateBadge.classList.contains('stopped'));
+});
+
 openYoutubeFallback.addEventListener('click', () => {
   if (!currentYoutubeUrl) {
     showNotice('No YouTube video is assigned to the current singer.');
@@ -622,6 +639,7 @@ window.addEventListener('beforeunload', () => {
 });
 
 if (await loadEvent()) {
-  await refreshStage();
+  // Receive commands even if the YouTube iframe API is slow or blocked.
   startRealtime();
+  void refreshStage();
 }
