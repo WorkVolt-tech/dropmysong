@@ -70,18 +70,63 @@ let guestRequestTimer = null;
 let alertRequestId = null;
 let guestRequestsBusy = false;
 const notifiedKaraokeVersions = new Map();
+const acknowledgedKaraokeCalls = new Map();
+const acknowledgingKaraokeCalls = new Set();
+
+function karaokeAckKey(id) {
+  return `dropmysong_karaoke_ack_${id}`;
+}
+
+function rememberKaraokeAcknowledgment(id, timestamp) {
+  const time = Date.parse(timestamp || '') || Date.now();
+  acknowledgedKaraokeCalls.set(id, time);
+  try { sessionStorage.setItem(karaokeAckKey(id), String(time)); } catch {}
+}
+
+function karaokeCallIsAcknowledged(row) {
+  if (!row?.id) return false;
+  if (acknowledgingKaraokeCalls.has(row.id)) return true;
+
+  // Supabase is the source of truth: an acknowledged call cannot create
+  // another "You're up" popup, even though confirmation updates updated_at.
+  if (row.singer_confirmed_at) {
+    rememberKaraokeAcknowledgment(row.id, row.updated_at || row.singer_confirmed_at);
+    if (alertRequestId === row.id) {
+      karaokeReadyAlert.classList.add('hidden');
+      alertRequestId = null;
+    }
+    return true;
+  }
+
+  let acknowledgedAt = acknowledgedKaraokeCalls.get(row.id) || 0;
+  if (!acknowledgedAt) {
+    try { acknowledgedAt = Number(sessionStorage.getItem(karaokeAckKey(row.id))) || 0; } catch {}
+  }
+  if (!acknowledgedAt) return false;
+
+  // "I'm Coming" and the updated_at trigger share the same DB transaction
+  // timestamp. Only a NEW call (the DJ resets singer_confirmed_at and updates
+  // updated_at again) can clear the acknowledgment.
+  const lastUpdate = Date.parse(row.updated_at || '') || 0;
+  if (!lastUpdate || lastUpdate <= acknowledgedAt) return true;
+  acknowledgedKaraokeCalls.delete(row.id);
+  try { sessionStorage.removeItem(karaokeAckKey(row.id)); } catch {}
+  return false;
+}
+
 function notifyKaraokeCall(row) {
   if (!row?.id || row.request_type !== 'karaoke' || row.status !== 'playing') return;
+  if (karaokeCallIsAcknowledged(row)) return;
   const version = row.updated_at || 'called';
   const key = `dropmysong_karaoke_called_${row.id}`;
   if (notifiedKaraokeVersions.get(row.id) === version) return;
-  // Persist the displayed call so refreshing the guest page doesn't repeatedly interrupt them.
+  // Persist each new call so refreshing the page doesn't repeatedly interrupt.
   let previous = '';
   try { previous = sessionStorage.getItem(key) || ''; } catch {}
   if (previous === version) { notifiedKaraokeVersions.set(row.id, version); return; }
   notifiedKaraokeVersions.set(row.id, version);
   try { sessionStorage.setItem(key, version); } catch {}
-  announceKaraokeReady(row);
+  void announceKaraokeReady(row);
 }
 
 
@@ -1228,26 +1273,45 @@ enableAlertsButton.addEventListener('click', async () => {
   await registerKaraokePush({ requestPermission: true, quiet: false });
 });
 
+async function dismissKaraokePushNotifications(id) {
+  try {
+    const registration = await navigator.serviceWorker?.ready;
+    const notifications = await registration?.getNotifications?.({ tag: `karaoke-${id}` });
+    notifications?.forEach(notification => notification.close());
+  } catch {
+    // The in-page acknowledgment still works without notification access.
+  }
+}
+
 readyAcknowledge.addEventListener('click', async () => {
   if (!alertRequestId) return;
+  const confirmedId = alertRequestId;
+  acknowledgingKaraokeCalls.add(confirmedId);
   readyAcknowledge.disabled = true;
   try {
     const {data,error}=await supabase.rpc('confirm_karaoke_arrival',{
-      p_request_id:alertRequestId,p_guest_token:guestToken,
+      p_request_id:confirmedId,p_guest_token:guestToken,
     });
     if (error || !data) throw new Error(error?.message || 'Could not confirm your response.');
-    const item=savedGuestRequests().find(row=>row.id===alertRequestId);
+    rememberKaraokeAcknowledgment(confirmedId, data);
+    const item=savedGuestRequests().find(row=>row.id===confirmedId);
     if (item) saveGuestRequest({...item,singer_confirmed_at:data});
-    if (currentRequest?.id===alertRequestId) {
+    if (currentRequest?.id===confirmedId) {
       currentRequest={...currentRequest,singer_confirmed_at:data};
+      localStorage.setItem(`dropmysong_last_${eventSlug}`, JSON.stringify(currentRequest));
       renderCurrentStatus();
     }
+    if (alertRequestId === confirmedId) alertRequestId = null;
     karaokeReadyAlert.classList.add('hidden');
+    void dismissKaraokePushNotifications(confirmedId);
     showNotice(getLanguage()==='fr'?'✓ Confirmé — tu es en route!':'✓ Confirmed — On My Way!','success');
-    renderGuestRequests();
+    void renderGuestRequests();
   } catch(error) {
     showNotice(error.message || 'Could not confirm arrival. Try again.','error');
-  } finally { readyAcknowledge.disabled=false; }
+  } finally {
+    acknowledgingKaraokeCalls.delete(confirmedId);
+    readyAcknowledge.disabled=false;
+  }
 });
 
 function primeAudio() {
@@ -1280,6 +1344,7 @@ function playReadySound() {
 }
 
 async function announceKaraokeReady(row) {
+  if (karaokeCallIsAcknowledged(row)) return;
   alertRequestId=row.id;
   karaokeReadySong.textContent = `${row.artist} — ${row.song}`;
   karaokeReadyAlert.classList.remove('hidden');
@@ -1289,6 +1354,8 @@ async function announceKaraokeReady(row) {
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
       const registration = await navigator.serviceWorker?.ready;
+      // The confirmation may have completed while the service worker loaded.
+      if (karaokeCallIsAcknowledged(row)) return;
       if (registration) {
         await registration.showNotification(t('guest.karaokeReadyTitle'), {
           body: `${row.artist} — ${row.song}. ${t('guest.karaokeReadyBody')}`,
