@@ -30,6 +30,8 @@ export default function GuestRequestForm({ event, slug, language }) {
   const [onMyWay,setOnMyWay] = useState(false);
   const [notificationsEnabled,setNotificationsEnabled] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted');
   const announcedVersion = useRef(null);
+  const acknowledgedAt = useRef(0);
+  const acknowledgmentRequestId = useRef(null);
   const guestUrl = new URL('/index.html',window.location.origin);
   guestUrl.searchParams.set('event',slug);
   const guestHref = guestUrl.pathname+guestUrl.search;
@@ -93,11 +95,20 @@ export default function GuestRequestForm({ event, slug, language }) {
 
   useEffect(() => {
     if (!request?.id) return;
+    if (acknowledgmentRequestId.current !== request.id) {
+      acknowledgmentRequestId.current = request.id;
+      acknowledgedAt.current = 0;
+      announcedVersion.current = null;
+    }
     let active=true;
+    let checking=false;
     const refresh=async () => {
-      const token=getOrCreateGuestToken();
-      const {data}=await supabase.rpc('get_request_status',{p_request_id:request.id,p_guest_token:token});
-      if (active && data?.[0]) {
+      if (checking) return;
+      checking=true;
+      try {
+        const token=getOrCreateGuestToken();
+        const {data}=await supabase.rpc('get_request_status',{p_request_id:request.id,p_guest_token:token});
+        if (!active || !data?.[0]) return;
         const row=data[0];
         setStatus(row.status || '');
         setPaymentStatus(row.payment_status || '');
@@ -105,25 +116,45 @@ export default function GuestRequestForm({ event, slug, language }) {
           const result=await supabase.rpc('get_guest_refund_status',{
             p_request_id:request.id,p_guest_token:token,
           });
-          if (active && !result.error && result.data?.length) {
+          if (!active) return;
+          if (!result.error && result.data?.length) {
             setPaymentStatus(result.data[0].payment_status || '');
             setRefundState(result.data[0].refund_state || 'none');
           }
         }
         if ((request.request_type||'song')==='karaoke' && row.status==='playing') {
+          // Read the server acknowledgment BEFORE deciding whether to alert.
+          // The confirmation itself changes updated_at; it is not a new call.
           const ack=await supabase.rpc('get_karaoke_arrival',{p_request_id:request.id,p_guest_token:token});
-          if (active && !ack.error) setOnMyWay(Boolean(ack.data));
-        } else if (active) setOnMyWay(false);
-        if ((row.request_type || request.request_type)==='karaoke' && row.status==='playing' && announcedVersion.current!==row.updated_at) {
-          announcedVersion.current=row.updated_at;
-          setReadyMessage(messages[language==='fr'?'fr':'en'].ready);
-          if (typeof Notification!=='undefined' && Notification.permission==='granted') {
-            try { new Notification('DropMySong 🎤',{body:messages[language==='fr'?'fr':'en'].ready,tag:'dms-ready-'+request.id}); } catch { /* in-page alert remains visible */ }
+          if (!active || ack.error) return;
+          if (ack.data) {
+            acknowledgedAt.current = Math.max(acknowledgedAt.current, Date.parse(row.updated_at || '') || Date.parse(ack.data) || 0);
+            announcedVersion.current = row.updated_at;
+            setOnMyWay(true);
+            setReadyMessage('');
+          } else if (acknowledgedAt.current && (!row.updated_at || Date.parse(row.updated_at) <= acknowledgedAt.current)) {
+            // Ignore a stale response that was requested before confirmation.
+            setOnMyWay(true);
+            setReadyMessage('');
+          } else {
+            // A subsequent explicit DJ call resets singer_confirmed_at.
+            acknowledgedAt.current = 0;
+            setOnMyWay(false);
+            if (announcedVersion.current!==row.updated_at) {
+              announcedVersion.current=row.updated_at;
+              setReadyMessage(messages[language==='fr'?'fr':'en'].ready);
+              if (typeof Notification!=='undefined' && Notification.permission==='granted') {
+                try { new Notification('DropMySong 🎤',{body:messages[language==='fr'?'fr':'en'].ready,tag:'dms-ready-'+request.id}); } catch { /* in-page alert remains visible */ }
+              }
+            }
           }
+        } else {
+          setOnMyWay(false);
+          setReadyMessage('');
         }
-      }
+      } finally { checking=false; }
     };
-    refresh();
+    void refresh();
     const channel=supabase.channel('react-guest-'+request.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'song_requests',filter:'id=eq.'+request.id},refresh).subscribe();
     const timer=window.setInterval(refresh,4000);
     return () => { active=false;window.clearInterval(timer);supabase.removeChannel(channel); };
@@ -254,8 +285,14 @@ export default function GuestRequestForm({ event, slug, language }) {
         p_request_id:request.id,p_guest_token:getOrCreateGuestToken(),
       });
       if (error || !data) throw Error(error?.message || t.error);
+      acknowledgedAt.current = Math.max(acknowledgedAt.current, Date.parse(data) || Date.now());
       setOnMyWay(true);
       setReadyMessage('');
+      try {
+        const registration = await navigator.serviceWorker?.ready;
+        const notifications = await registration?.getNotifications?.({tag:'karaoke-'+request.id});
+        notifications?.forEach(notification=>notification.close());
+      } catch { /* confirmation is still saved */ }
       setNotice(language==='fr'?'✓ Confirmé — en route!':'✓ Confirmed — On My Way!');
     } catch(error){setNotice(error.message||t.error);}
     finally{setBusy(false);}
