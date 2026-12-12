@@ -3070,3 +3070,24 @@ select:hover {
     min-height: 44px;
   }
 }
+
+/* Karaoke TV: a visible, touch/remote-friendly play fallback when browsers
+   block an unmuted remote YouTube play command.  Above the ready overlay. */
+.karaoke-manual-play {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: max(30px, calc(20px + env(safe-area-inset-bottom, 0px)));
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  min-height: 56px;
+  border-radius: 15px;
+  font-size: clamp(1rem, 2.1vw, 1.45rem);
+  white-space: normal;
+}
+.karaoke-manual-play:hover {
+  transform: translateX(-50%);
+}
+.karaoke-manual-play.hidden {
+  display: none!important;
+}
