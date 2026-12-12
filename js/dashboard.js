@@ -1079,7 +1079,9 @@ async function recallSinger(id) {
   const recalledAt = new Date().toISOString();
   const { error } = await supabase
     .from('song_requests')
-    .update({ updated_at: recalledAt })
+    // A deliberate recall is a fresh invitation to sing. Reset the previous
+    // "I'm Coming" confirmation, so the guest receives one new alert.
+    .update({ updated_at: recalledAt, singer_confirmed_at: null })
     .eq('id', id);
 
   if (error) {
