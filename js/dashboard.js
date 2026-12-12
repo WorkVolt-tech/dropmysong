@@ -293,16 +293,27 @@ function subscribeToRequests() {
     .subscribe();
 }
 
-function setKaraokeTvConnection(connected) {
+function setKaraokeTvConnection(connected, playbackState = '') {
   if (!karaokeTvConnection || !karaokeTvConnectionText) return;
   karaokeTvConnection.classList.toggle('connected', connected);
   karaokeTvConnection.classList.toggle('disconnected', !connected);
-  karaokeTvConnectionText.textContent = t(connected ? 'dashboard.karaokeTvConnected' : 'dashboard.karaokeTvDisconnected');
+  const fr = getLanguage() === 'fr';
+  const states = {
+    playing: fr ? 'TV connectée · karaoké en lecture' : 'TV connected · karaoke playing',
+    blocked: fr ? 'TV connectée · appuyez sur Lecture sur la TV' : 'TV connected · tap Start on the TV',
+    fallback: fr ? 'TV connectée · vidéo YouTube bloquée' : 'TV connected · YouTube video blocked',
+    starting: fr ? 'TV connectée · démarrage en cours' : 'TV connected · starting playback',
+    ready: fr ? 'TV connectée · chanteur prêt' : 'TV connected · singer ready',
+    paused: fr ? 'TV connectée · en pause' : 'TV connected · paused',
+  };
+  karaokeTvConnectionText.textContent = connected
+    ? (states[playbackState] || t('dashboard.karaokeTvConnected'))
+    : t('dashboard.karaokeTvDisconnected');
 }
 
-function markKaraokeTvSeen() {
+function markKaraokeTvSeen(status = {}) {
   karaokeTvLastSeen = Date.now();
-  setKaraokeTvConnection(true);
+  setKaraokeTvConnection(true, status.playback_state || '');
 }
 
 function subscribeKaraokeRemoteControl() {
@@ -318,7 +329,7 @@ function subscribeKaraokeRemoteControl() {
     .channel(`dropmysong-karaoke-remote-${activeEvent.id}`)
     .on('broadcast', { event: 'karaoke-tv-heartbeat' }, payload => {
       if (payload?.payload?.event_id !== activeEvent?.id) return;
-      markKaraokeTvSeen();
+      markKaraokeTvSeen(payload.payload);
     })
     .subscribe(status => {
       karaokeRemoteReady = status === 'SUBSCRIBED';
@@ -1043,7 +1054,19 @@ function sendKaraokeControl(action, requestId = null) {
     stop: 'dashboard.karaokeStopped',
   }[action];
 
-  if (noticeKey) showDashboardNotice(t(noticeKey), 'success');
+  if (action === 'play' || action === 'restart') {
+    const connected = karaokeTvLastSeen && Date.now() - karaokeTvLastSeen < 12000;
+    showDashboardNotice(
+      connected
+        ? (getLanguage() === 'fr'
+            ? 'Commande envoyée à la TV. Vérifiez « En lecture »; sinon appuyez sur Lecture sur la TV.'
+            : 'Play command sent. Look for “Karaoke playing” on the TV status; otherwise tap Start on the TV.')
+        : (getLanguage() === 'fr'
+            ? 'TV non connectée. Ouvrez Karaoke TV et connectez-vous sur cet appareil.'
+            : 'Karaoke TV is not connected. Open Karaoke TV and sign in on that device.'),
+      connected ? 'success' : 'error'
+    );
+  } else if (noticeKey) showDashboardNotice(t(noticeKey), 'success');
 }
 
 async function recallSinger(id) {
