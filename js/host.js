@@ -541,8 +541,8 @@ async function startHostKaraoke(button) {
     const data=await response.json().catch(()=>null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || 'Could not start Karaoke TV.');
     showHostNotice(getLanguage() === 'fr'
-      ? 'Lecture envoyée à Karaoke TV.'
-      : 'Play command sent to Karaoke TV.', 'success');
+      ? 'Démarrage demandé à Karaoke TV. Si la lecture reste bloquée, appuyez sur « Start on this TV » sur le téléviseur.'
+      : 'Start requested on Karaoke TV. If playback is blocked, tap “Start on this TV” on the television.', 'success');
   } catch(error) {
     showHostNotice(error?.message || 'Could not start karaoke.', 'error');
   } finally {
