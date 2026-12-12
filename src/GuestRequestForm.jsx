@@ -288,11 +288,15 @@ export default function GuestRequestForm({ event, slug, language }) {
       acknowledgedAt.current = Math.max(acknowledgedAt.current, Date.parse(data) || Date.now());
       setOnMyWay(true);
       setReadyMessage('');
-      try {
-        const registration = await navigator.serviceWorker?.ready;
-        const notifications = await registration?.getNotifications?.({tag:'karaoke-'+request.id});
-        notifications?.forEach(notification=>notification.close());
-      } catch { /* confirmation is still saved */ }
+      // Notification cleanup must not delay the confirmation UI on devices
+      // where the service worker is not yet ready.
+      void (async () => {
+        try {
+          const registration = await navigator.serviceWorker?.ready;
+          const notifications = await registration?.getNotifications?.({tag:'karaoke-'+request.id});
+          notifications?.forEach(notification=>notification.close());
+        } catch { /* confirmation is still saved */ }
+      })();
       setNotice(language==='fr'?'✓ Confirmé — en route!':'✓ Confirmed — On My Way!');
     } catch(error){setNotice(error.message||t.error);}
     finally{setBusy(false);}
