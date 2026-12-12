@@ -625,6 +625,18 @@ function setRequestType(type, updateUrl = true) {
 
 function syncAvailability() {
   if (!publicEvent) return;
+  // On karaoke-only events, do not default to a paused Song form.
+  // Select whichever request type is actually available.
+  if (publicEvent.requests_enabled === false &&
+      publicEvent.karaoke_enabled !== false && requestType !== 'karaoke') {
+    setRequestType('karaoke');
+    return;
+  }
+  if (publicEvent.karaoke_enabled === false &&
+      publicEvent.requests_enabled !== false && requestType !== 'song') {
+    setRequestType('song');
+    return;
+  }
   const karaokeAllowed = publicEvent.karaoke_enabled !== false;
   // Song-only events get a single clean request form, not an unusable karaoke tab.
   document.querySelector('.request-mode-switch')?.classList.toggle('hidden', !karaokeAllowed);
