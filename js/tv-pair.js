@@ -81,15 +81,12 @@ renewButton.addEventListener('click', () => {
         openKaraoke();
         return;
       }
-      if (pair) {
-        const { data, error } = await supabase.rpc('get_dropmysong_tv_code', { p_secret: storedSecret });
-        if (!error && data?.pairing_code) {
-          currentSecret = storedSecret;
-          codeElement.textContent = data.pairing_code;
-          status('Waiting for the DJ to enter this code…');
-          pairTimer = setInterval(checkPairing, 3000);
-          return;
-        }
+      if (pair?.pairing_code) {
+        currentSecret = storedSecret;
+        codeElement.textContent = pair.pairing_code;
+        status('Waiting for the DJ to enter this code…');
+        pairTimer = setInterval(checkPairing, 3000);
+        return;
       }
     } catch (error) { console.warn('Previous TV code expired or disconnected:', error); }
   }
