@@ -3101,3 +3101,135 @@ select:hover {
 .tv-pair-form button {min-height:48px;}
 .tv-pair-form button:focus-visible,.tv-pair-form input:focus-visible {outline:3px solid #70e5ff;outline-offset:3px;}
 .tv-pair-panel #karaokeTvPairNotice {min-height:1.3em;overflow-wrap:anywhere;}
+
+
+/* Guest Karaoke TV song browser: compact by default, thumb-friendly when opened. */
+.karaoke-library-panel {
+  margin: 14px 0 0;
+  overflow: hidden;
+  border: 1px solid rgba(75,191,246,.33);
+  border-radius: 17px;
+  background: linear-gradient(120deg,rgba(18,41,67,.91),rgba(10,16,32,.96));
+}
+.karaoke-library-toggle {
+  width: 100%;
+  min-height: 68px;
+  border: none;
+  color: var(--text);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  text-align: left;
+}
+.karaoke-library-toggle-icon {
+  font-size: 1.55rem;
+  display: grid;
+  place-content: center;
+  width: 39px;
+  flex: 0 0 39px;
+}
+.karaoke-library-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.karaoke-library-toggle-copy strong { font-size: .96rem; }
+.karaoke-library-toggle-copy small { color: #a9c5da; font-size: .75rem; line-height: 1.35; }
+.karaoke-library-chevron { color: #87d7f4; font-size: 1.6rem; transition: transform .18s ease; }
+.karaoke-library-panel.open .karaoke-library-chevron { transform: rotate(180deg); }
+.karaoke-library-content { padding: 0 14px 14px; }
+.karaoke-library-filters { display: flex; align-items: center; gap: 8px; }
+.karaoke-library-filters input { min-width: 0; flex: 1; padding: 11px 12px; min-height: 44px; font-size: .92rem; }
+.karaoke-library-filters button { flex: 0 0 auto; width: auto; min-height: 44px; padding: 10px 13px; font-size: .81rem; }
+.karaoke-library-count { color: #a4c6dc; margin: 10px 2px 8px; font-size: .78rem; }
+.karaoke-library-list {
+  display: grid;
+  gap: 7px;
+  max-height: min(42vh,400px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.karaoke-library-song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(127,165,205,.17);
+  background: rgba(5,12,24,.69);
+  border-radius: 12px;
+  padding: 10px;
+  min-width: 0;
+}
+.karaoke-library-song-icon { font-size: 1.2rem; flex: 0 0 28px; text-align: center; }
+.karaoke-library-song-text { flex: 1; min-width: 0; }
+.karaoke-library-song-text strong,
+.karaoke-library-song-text small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.karaoke-library-song-text strong { font-size: .88rem; }
+.karaoke-library-song-text small { color: #a9bcd1; font-size: .76rem; margin-top: 2px; }
+.karaoke-library-song button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  border: 1px solid #48b6ef;
+  color: #e7f7ff;
+  background: #143454;
+  border-radius: 11px;
+  padding: 7px 12px;
+  font-weight: 750;
+  font-size: .81rem;
+}
+.karaoke-library-footnote { color: #8196b2; margin: 10px 2px 0; font-size: .71rem; line-height: 1.45; }
+.karaoke-library-selected {
+  margin-top: 9px;
+  border: 1px solid rgba(54,219,154,.4);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(21,92,69,.19);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: .82rem;
+}
+.karaoke-library-selected span { min-width: 0; flex: 1; }
+.karaoke-library-selected button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #8af7d2;
+  font-weight: 750;
+  min-height: 44px;
+  padding: 6px;
+}
+.karaoke-library-toggle:focus-visible,
+.karaoke-library-song button:focus-visible,
+.karaoke-library-selected button:focus-visible { outline: 3px solid #9cf2ff; outline-offset: -3px; }
+
+/* DJ karaoke library management: remains inside the existing Karaoke rail. */
+.karaoke-library-admin-card h2 { font-size: clamp(1.06rem,2vw,1.38rem); }
+.karaoke-catalog-count { display: inline-block; font-size: .77rem; color: #8fd8ff; margin-left: 4px; }
+.karaoke-library-admin-card > p { margin: 6px 0 12px; font-size: .81rem; line-height: 1.45; }
+.karaoke-catalog-add-form { display: grid; gap: 8px; margin: 8px 0; }
+.karaoke-catalog-add-form input { min-height: 44px; padding: 10px 12px; font-size: .88rem; }
+.karaoke-catalog-add-form button { min-height: 44px; }
+.karaoke-catalog-notice { min-height: 1em; font-size: .78rem; overflow-wrap: anywhere; }
+.karaoke-catalog-admin-list { max-height: 250px; overflow: auto; scrollbar-width: thin; }
+.karaoke-catalog-admin-song { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid rgba(123,165,204,.15); }
+.karaoke-catalog-admin-song span { min-width: 0; flex: 1; }
+.karaoke-catalog-admin-song strong,.karaoke-catalog-admin-song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.karaoke-catalog-admin-song strong { font-size: .82rem; }
+.karaoke-catalog-admin-song small { color: #92b3cd; font-size: .73rem; }
+.karaoke-catalog-admin-song button { border: 1px solid rgba(255,99,129,.28); border-radius: 9px; background: rgba(76,16,34,.3); color: #ffc0cd; font-size: .75rem; font-weight: 750; min-height: 40px; padding: 7px; }
+@media (max-width: 420px) {
+  .karaoke-library-toggle { padding: 11px; gap: 8px; }
+  .karaoke-library-toggle-copy strong { font-size: .87rem; }
+  .karaoke-library-filters { flex-wrap: wrap; }
+  .karaoke-library-filters button { flex: 1 0 100%; }
+}
