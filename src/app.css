@@ -115,3 +115,21 @@ h1 span { color: #00c2ff; }
     min-height: 44px;
   }
 }
+
+/* Lightweight, optional approved-karaoke browser for the React guest entry. */
+.react-karaoke-catalog {border:1px solid #345f83;border-radius:13px;background:#101e32;margin:12px 0 18px;overflow:hidden;}
+.react-karaoke-catalog-toggle {width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;background:transparent;border:0;color:#f3fbff;text-align:left;min-height:60px;padding:13px;cursor:pointer;}
+.react-karaoke-catalog-toggle strong {flex:1 1 100%;font-size:14px;}
+.react-karaoke-catalog-toggle small {flex:1;color:#afc6da;}
+.react-karaoke-catalog-toggle span {color:#80deff;font-size:22px;}
+.react-karaoke-catalog-body {padding:0 12px 12px;}
+.react-karaoke-catalog-search {display:flex;gap:8px;flex-wrap:wrap;}
+.react-karaoke-catalog-search input {flex:1;min-width:150px;min-height:44px;}
+.react-karaoke-catalog-search button,.react-karaoke-catalog-item button,.react-karaoke-catalog-selected button {border:1px solid #459be1;border-radius:9px;color:#ddf8ff;background:#143656;min-height:44px;font:700 13px system-ui;padding:9px 12px;}
+.react-karaoke-catalog-body p {font-size:12px;}
+.react-karaoke-catalog-list {max-height:min(43vh,360px);overflow-y:auto;display:grid;gap:7px;}
+.react-karaoke-catalog-item {display:flex;align-items:center;gap:8px;border:1px solid #2a4263;border-radius:10px;padding:9px;background:#071425;}
+.react-karaoke-catalog-item span {flex:1;min-width:0;}
+.react-karaoke-catalog-item strong,.react-karaoke-catalog-item small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;}
+.react-karaoke-catalog-item small {color:#b1bed1;font-size:12px;}
+.react-karaoke-catalog-selected {background:#16372c;border:1px solid #3a9b76;border-radius:11px;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
