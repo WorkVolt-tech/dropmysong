@@ -10,6 +10,14 @@ const messages = {
   fr: { artist:'Artiste',song:'Chanson',url:'Lien de chanson (facultatif)',name:'Votre nom',message:'Dédicace (facultatif)',submit:'Envoyer la demande',karaoke:'Karaoké',songRequest:'Demande de chanson',tip:'Pourboire',noTip:'Sans pourboire',payment:'Mode de paiement',paypal:'PayPal',etransfer:'Virement Interac',sender:'Nom exact de l’expéditeur',required:'Un pourboire est requis pour cet événement.',missing:'Indiquez l’artiste et la chanson, ou utilisez la page complète pour un lien.',nameRequired:'Le nom du chanteur est obligatoire.',paymentRequired:'Choisissez un mode de paiement.',senderRequired:'Indiquez le nom utilisé pour le virement.',sending:'Envoi…',success:'Demande reçue !',pending:'En attente du DJ',error:'Impossible d’envoyer la demande.',paypalOpen:'Continuer vers PayPal',full:'Ouvrir la page complète',paused:'Les demandes sont en pause.',status:'Statut de votre demande',tipInfo:'Les pourboires sont confirmés par le DJ ou PayPal.',checkoutError:'Impossible d’ouvrir PayPal. Ouvrez la page de demande pour réessayer.',retry:'Réessayer le paiement PayPal',paid:'Paiement confirmé',pendingPay:'Paiement en attente de confirmation',ready:'À votre tour ! Présentez-vous au DJ.',enableAlert:'Activer les alertes karaoké',alertsEnabled:'Alertes karaoké activées' },
 };
 const initial = { artist:'',song:'',url:'',name:'',message:'',sender:'' };
+function shuffleCatalog(rows) {
+  const shuffled=[...rows];
+  for(let i=shuffled.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+  return shuffled;
+}
 export default function GuestRequestForm({ event, slug, language }) {
   const t = messages[language === 'fr' ? 'fr' : 'en'];
   const [mode,setMode] = useState('song');
@@ -28,6 +36,12 @@ export default function GuestRequestForm({ event, slug, language }) {
   const [previewBusy,setPreviewBusy] = useState(false);
   const [readyMessage,setReadyMessage] = useState('');
   const [onMyWay,setOnMyWay] = useState(false);
+  const [approvedCatalog,setApprovedCatalog] = useState([]);
+  const [shuffledCatalog,setShuffledCatalog] = useState([]);
+  const [catalogOpen,setCatalogOpen] = useState(false);
+  const [catalogSearch,setCatalogSearch] = useState('');
+  const [catalogSelected,setCatalogSelected] = useState(null);
+  const [catalogError,setCatalogError] = useState('');
   const [notificationsEnabled,setNotificationsEnabled] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted');
   const announcedVersion = useRef(null);
   const acknowledgedAt = useRef(0);
@@ -35,6 +49,18 @@ export default function GuestRequestForm({ event, slug, language }) {
   const guestUrl = new URL('/index.html',window.location.origin);
   guestUrl.searchParams.set('event',slug);
   const guestHref = guestUrl.pathname+guestUrl.search;
+  useEffect(() => {
+    let active=true;
+    supabase.rpc('list_dropmysong_karaoke_catalog',{p_event_id:event.id})
+      .then(({data,error})=>{
+        if(!active)return;
+        setCatalogError(error?.message||'');
+        const rows=error?[]:(data||[]);
+        setApprovedCatalog(rows);
+        setShuffledCatalog(shuffleCatalog(rows));
+      });
+    return ()=>{active=false;};
+  },[event.id]);
 
   useEffect(() => {
     let active = true;
@@ -210,7 +236,33 @@ export default function GuestRequestForm({ event, slug, language }) {
     }
   }
 
-  const change=(key,value)=>setFields(old=>({...old,[key]:value}));
+  const change=(key,value)=>{
+    setFields(old=>({
+      ...old,[key]:value,
+      ...(catalogSelected && key!=='url' && ['artist','song'].includes(key) &&
+        value!==catalogSelected[key] && old.url===catalogSelected.video_url ? {url:''} : {}),
+    }));
+    if (catalogSelected && ['artist','song','url'].includes(key) &&
+      value!==catalogSelected[key==='url'?'video_url':key]) setCatalogSelected(null);
+  };
+  const catalogMatches=shuffledCatalog.filter(row=>{
+    const q=catalogSearch.trim().toLocaleLowerCase();
+    return !q || `${row.artist} ${row.song}`.toLocaleLowerCase().includes(q);
+  }).slice(0,catalogSearch.trim()?40:12);
+  function chooseCatalogSong(row){
+    setMode('karaoke');
+    setFields(old=>({...old,artist:row.artist,song:row.song,url:row.video_url}));
+    setCatalogSelected(row);
+    setCatalogOpen(false);
+  }
+  function switchRequestMode(type) {
+    if(type==='song' && catalogSelected) {
+      setFields(old=>({...old,url:old.url===catalogSelected.video_url?'':old.url}));
+      setCatalogSelected(null);
+      setCatalogOpen(false);
+    }
+    setMode(type);
+  }
   const visible=options?.tips_visible !== false;
   const required=visible && !!options?.tips_enabled;
   const enabled=mode==='karaoke'?options?.karaoke_enabled !== false:options?.requests_enabled !== false;
@@ -369,7 +421,7 @@ export default function GuestRequestForm({ event, slug, language }) {
       if(error) throw error;
       const saved={id,artist:payload.artist,song:payload.song,request_type:mode,tip_amount:payload.tip_amount,payment_method:payload.payment_method,payment_status:payload.payment_status,etransfer_email:ETRANSFER_EMAIL};
       localStorage.setItem('dropmysong_last_'+slug,JSON.stringify(saved));
-      announcedVersion.current=null;setReadyMessage('');setOnMyWay(false);setRequest(saved);setStatus('pending');setPaymentStatus(saved.payment_status);setFields(initial);setPreview(null);setNotice(t.success);
+      announcedVersion.current=null;setReadyMessage('');setOnMyWay(false);setRequest(saved);setStatus('pending');setPaymentStatus(saved.payment_status);setFields(initial);setPreview(null);setCatalogSelected(null);setCatalogOpen(false);setNotice(t.success);
       if(amount&&method==='paypal'){
         // The established PayPal backend returns to index.html for verified capture.
         await openPayPal(saved);
@@ -379,9 +431,41 @@ export default function GuestRequestForm({ event, slug, language }) {
   }
   return <section className="react-guest-form" aria-label={t.songRequest}>
     <div className="request-types">
-      <button type="button" className={mode==='song'?'active':''} onClick={()=>setMode('song')}>{t.songRequest}</button>
-      {options?.karaoke_enabled !== false && <button type="button" className={mode==='karaoke'?'active':''} onClick={()=>setMode('karaoke')}>{t.karaoke}</button>}
+      <button type="button" className={mode==='song'?'active':''} onClick={()=>switchRequestMode('song')}>{t.songRequest}</button>
+      {options?.karaoke_enabled !== false && <button type="button" className={mode==='karaoke'?'active':''} onClick={()=>switchRequestMode('karaoke')}>{t.karaoke}</button>}
     </div>
+    {mode==='karaoke' && options?.karaoke_enabled!==false && <div className="react-karaoke-catalog">
+      <button type="button" className="react-karaoke-catalog-toggle" aria-expanded={catalogOpen} onClick={()=>setCatalogOpen(!catalogOpen)}>
+        <strong>📚 {language==='fr'?'Chansons Karaoké TV':'Browse Karaoke TV songs'}</strong>
+        <small>{language==='fr'?'Versions approuvées par ton DJ':'DJ-approved karaoke versions'}</small>
+        <span aria-hidden="true">{catalogOpen?'⌃':'⌄'}</span>
+      </button>
+      {catalogOpen&&<div className="react-karaoke-catalog-body">
+        <div className="react-karaoke-catalog-search">
+          <input type="search" maxLength={120} value={catalogSearch} onChange={e=>setCatalogSearch(e.target.value)}
+            aria-label={language==='fr'?'Recherche de chansons':'Search karaoke songs'}
+            placeholder={language==='fr'?'Artiste ou chanson…':'Song or artist…'}/>
+          <button type="button" onClick={()=>{setShuffledCatalog(shuffleCatalog(approvedCatalog));setCatalogSearch('');}}>
+            {language==='fr'?'Mélanger':'Shuffle'}
+          </button>
+        </div>
+        <p className="muted">{catalogError? (language==='fr'?'Liste indisponible':'Song list unavailable'):
+          approvedCatalog.length? (language==='fr'?`${approvedCatalog.length} chansons approuvées`:`${approvedCatalog.length} approved songs`):
+          (language==='fr'?'Pas encore de chansons approuvées. Tu peux demander une autre chanson.':'No approved songs yet. You can still request any song.')}</p>
+        <div className="react-karaoke-catalog-list" role="list">
+          {catalogMatches.map(row=><div key={row.id} className="react-karaoke-catalog-item" role="listitem">
+            <span><strong>{row.song}</strong><small>{row.artist}</small></span>
+            <button type="button" onClick={()=>chooseCatalogSong(row)}>{language==='fr'?'Choisir':'Choose'}</button>
+          </div>)}
+        </div>
+      </div>}
+    </div>}
+    {mode==='karaoke' && catalogSelected && <p className="react-karaoke-catalog-selected" role="status">
+      ✓ {catalogSelected.song} — {catalogSelected.artist}
+      <button type="button" onClick={()=>{setCatalogSelected(null);setFields(old=>({...old,url:old.url===catalogSelected.video_url?'':old.url}));setCatalogOpen(true);}}>
+        {language==='fr'?'Changer':'Change'}
+      </button>
+    </p>}
     {!options ? <p><a href={guestHref}>{t.full} →</a></p> : !enabled ? <p role="status">{t.paused}</p> :
     <form onSubmit={submit}>
       <label>{t.artist}<input required={!fields.url.trim()} maxLength={120} value={fields.artist} onChange={e=>change('artist',e.target.value)}/></label>
