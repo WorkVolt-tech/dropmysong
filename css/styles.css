@@ -3091,3 +3091,13 @@ select:hover {
 .karaoke-manual-play.hidden {
   display: none!important;
 }
+
+/* TV pairing controls in DJ dashboard (mobile and camera-safe). */
+.tv-pair-panel { margin-top:18px;padding:16px;border:1px solid rgba(89,205,255,.28);border-radius:14px;background:rgba(4,15,30,.55); }
+.tv-pair-panel strong {display:block;margin-bottom:6px;font-weight:800;}
+.tv-pair-panel p {margin:6px 0 10px;font-size:.9rem;}
+.tv-pair-form {display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.tv-pair-form input {flex:1 1 150px;width:100%;max-width:230px;min-height:48px;font-size:1.08rem;letter-spacing:.1em;text-align:center;font-variant-numeric:tabular-nums;}
+.tv-pair-form button {min-height:48px;}
+.tv-pair-form button:focus-visible,.tv-pair-form input:focus-visible {outline:3px solid #70e5ff;outline-offset:3px;}
+.tv-pair-panel #karaokeTvPairNotice {min-height:1.3em;overflow-wrap:anywhere;}
