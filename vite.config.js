@@ -35,6 +35,7 @@ export default defineConfig({
         dj: resolve('dj.html'),
         host: resolve('host.html'),
         karaoke: resolve('karaoke.html'),
+        tv: resolve('tv.html'),
       },
       external: id => /^https?:\/\//.test(id),
     },
