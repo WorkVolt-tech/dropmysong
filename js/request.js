@@ -75,6 +75,7 @@ let approvedKaraokeCatalog = [];
 let shuffledKaraokeCatalog = [];
 let selectedKaraokeCatalog = null;
 let karaokeCatalogLoaded = false;
+let karaokeCatalogLoadedAt = 0;
 let karaokeCatalogError = '';
 const karaokeText = (en, fr) => getLanguage() === 'fr' ? fr : en;
 
@@ -160,6 +161,7 @@ async function loadKaraokeCatalog() {
   karaokeCatalogError = error?.message || '';
   approvedKaraokeCatalog = error ? [] : (data || []);
   karaokeCatalogLoaded = true;
+  karaokeCatalogLoadedAt = Date.now();
   shuffleKaraokeCatalog();
 }
 
@@ -170,7 +172,10 @@ karaokeLibraryToggle.addEventListener('click', () => {
   karaokeLibraryPanel.classList.toggle('open', expand);
   if (expand) {
     renderKaraokeLibrary();
-    if (!karaokeCatalogLoaded) void loadKaraokeCatalog();
+    // DJ approvals added during a show should appear without a full guest-page reload.
+    if (!karaokeCatalogLoaded || Date.now() - karaokeCatalogLoadedAt > 30000) {
+      void loadKaraokeCatalog();
+    }
   }
 });
 karaokeLibrarySearch.addEventListener('input', renderKaraokeLibrary);
