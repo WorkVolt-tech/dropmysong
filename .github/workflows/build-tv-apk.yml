@@ -1,0 +1,73 @@
+name: Build DropMySong Fire TV APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/build-tv-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate branded launcher icons
+        run: |
+          python3 -m pip install --user Pillow
+          python3 android-tv/create_icons.py
+
+      - name: Build installable Android TV APK
+        working-directory: android-tv
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK for Downloader
+        run: |
+          mkdir -p tv-apk
+          cp android-tv/app/build/outputs/apk/debug/app-debug.apk tv-apk/DropMySong-TV-v1.0.0.apk
+          ls -lh tv-apk/*.apk
+
+      - name: Save APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DropMySong-TV-v1.0.0
+          path: tv-apk/DropMySong-TV-v1.0.0.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish public APK download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dropmysong-tv-v1.0.0
+          name: DropMySong Karaoke TV v1.0.0
+          body: |
+            Fire TV / Android TV sideload APK for DropMySong karaoke.
+            Launch the app, then pair its 6-digit code from DropMySong DJ Dashboard.
+            Uses the official live DropMySong site; requires internet.
+            Signed as a debug/sideload build, not a Play Store release.
+          prerelease: true
+          files: tv-apk/DropMySong-TV-v1.0.0.apk
