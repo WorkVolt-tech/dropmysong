@@ -57,6 +57,33 @@
       </button>
     </section>
 
+    <section id="karaokeLibraryPanel" class="karaoke-library-panel hidden" aria-label="Karaoke TV approved song list">
+      <button id="karaokeLibraryToggle" class="karaoke-library-toggle" type="button"
+          aria-expanded="false" aria-controls="karaokeLibraryContent">
+        <span class="karaoke-library-toggle-icon" aria-hidden="true">📚</span>
+        <span class="karaoke-library-toggle-copy">
+          <strong id="karaokeLibraryTitle">Browse Karaoke TV songs</strong>
+          <small id="karaokeLibrarySubtitle">Pick a DJ-approved version or request your own</small>
+        </span>
+        <span class="karaoke-library-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div id="karaokeLibraryContent" class="karaoke-library-content hidden">
+        <div class="karaoke-library-filters">
+          <input id="karaokeLibrarySearch" type="search" autocomplete="off" maxlength="120"
+              aria-label="Search the karaoke song list" placeholder="Search songs or artists…" />
+          <button id="karaokeLibraryShuffle" class="secondary-button" type="button">⇄ Shuffle</button>
+        </div>
+        <p id="karaokeLibraryCount" class="karaoke-library-count" aria-live="polite"></p>
+        <div id="karaokeLibraryList" class="karaoke-library-list" role="list"></div>
+        <p class="karaoke-library-footnote">These are versions selected by your DJ for Karaoke TV. Playback still depends on YouTube availability.</p>
+      </div>
+    </section>
+
+    <section id="karaokeLibrarySelected" class="karaoke-library-selected hidden" aria-live="polite">
+      <span id="karaokeLibrarySelectedText">✓ Karaoke version selected</span>
+      <button id="karaokeLibraryClear" type="button">Change</button>
+    </section>
+
     <section class="hero-copy">
       <p id="heroEyebrow" class="eyebrow">DROP IT IN THE MIX</p>
       <h1 id="heroTitle">Request a Song</h1>
