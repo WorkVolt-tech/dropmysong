@@ -1,7 +1,10 @@
 import { supabase } from './supabaseClient.js';
 
 const params = new URLSearchParams(window.location.search);
-const eventId = params.get('event') || '';
+let eventId = params.get('event') || '';
+const pairedTvMode = params.get('tv') === '1';
+let pairedTvSecret = '';
+try { if (pairedTvMode) pairedTvSecret = localStorage.getItem('dropmysong_fire_tv_secret') || ''; } catch {}
 
 const eventName = document.querySelector('#karaokeEventName');
 const notice = document.querySelector('#karaokeTvNotice');
@@ -412,6 +415,27 @@ async function loadVideo(url) {
 }
 
 async function loadEvent() {
+  if (pairedTvMode) {
+    if (!pairedTvSecret) {
+      location.replace('./tv.html');
+      return false;
+    }
+    const { data, error } = await supabase.rpc('get_dropmysong_tv_pair', { p_secret: pairedTvSecret });
+    if (error) {
+      showNotice(error.message || 'Could not connect Karaoke TV.');
+      return false;
+    }
+    if (!data?.paired || !data?.event_id) {
+      try { localStorage.removeItem('dropmysong_fire_tv_secret'); } catch {}
+      location.replace('./tv.html');
+      return false;
+    }
+    eventId = data.event_id;
+    eventName.textContent = data.name || 'DropMySong Karaoke';
+    showEventQr(data.slug);
+    hideNotice();
+    return true;
+  }
   if (!eventId) {
     showNotice('Missing event. Open Karaoke TV from the DJ Dashboard.');
     return false;
@@ -446,14 +470,29 @@ async function loadEvent() {
 }
 
 async function refreshStage() {
-  const { data, error } = await supabase
-    .from('song_requests')
-    .select('id,artist,song,requester_name,status,sort_order,created_at,song_url,karaoke_video_url')
-    .eq('event_id', eventId)
-    .eq('request_type', 'karaoke')
-    .in('status', ['accepted', 'playing'])
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true });
+  let data, error;
+  if (pairedTvMode) {
+    // TV-only session: never require a DJ password or expose unrelated requests.
+    const response = await supabase.rpc('get_dropmysong_tv_stage', { p_secret: pairedTvSecret });
+    error = response.error;
+    if (!error && !response.data) {
+      try { localStorage.removeItem('dropmysong_fire_tv_secret'); } catch {}
+      location.replace('./tv.html');
+      return;
+    }
+    data = response.data?.rows || [];
+  } else {
+    const response = await supabase
+      .from('song_requests')
+      .select('id,artist,song,requester_name,status,sort_order,created_at,song_url,karaoke_video_url')
+      .eq('event_id', eventId)
+      .eq('request_type', 'karaoke')
+      .in('status', ['accepted', 'playing'])
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    data = response.data;
+    error = response.error;
+  }
 
   if (error) {
     if (/karaoke_video_url/i.test(error.message || '')) {
