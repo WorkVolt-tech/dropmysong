@@ -25,11 +25,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using SDK: $SDK"
+          SDKMGR=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -z "$SDKMGR" ]; then echo "No Android SDK Manager found"; exit 1; fi
+          "$SDKMGR" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
