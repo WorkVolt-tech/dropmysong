@@ -3233,3 +3233,6 @@ select:hover {
   .karaoke-library-filters { flex-wrap: wrap; }
   .karaoke-library-filters button { flex: 1 0 100%; }
 }
+
+/* Keep the request form near the top on small karaoke guest screens. */
+.karaoke-library-panel:not(.hidden) ~ .hero-copy { padding-top: 20px; padding-bottom: 14px; }
