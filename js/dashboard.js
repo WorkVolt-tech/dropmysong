@@ -62,6 +62,14 @@ const karaokePreflightReady = document.querySelector('#karaokePreflightReady');
 const karaokePreflightMissing = document.querySelector('#karaokePreflightMissing');
 const karaokePreflightStatus = document.querySelector('#karaokePreflightStatus');
 const karaokePreflightCheck = document.querySelector('#karaokePreflightCheck');
+const karaokeCatalogCount = document.querySelector('#karaokeCatalogCount');
+const karaokeCatalogAdminList = document.querySelector('#karaokeCatalogAdminList');
+const karaokeCatalogAddForm = document.querySelector('#karaokeCatalogAddForm');
+const karaokeCatalogArtist = document.querySelector('#karaokeCatalogArtist');
+const karaokeCatalogSong = document.querySelector('#karaokeCatalogSong');
+const karaokeCatalogVideo = document.querySelector('#karaokeCatalogVideo');
+const karaokeCatalogAddButton = document.querySelector('#karaokeCatalogAddButton');
+const karaokeCatalogNotice = document.querySelector('#karaokeCatalogNotice');
 const youtubeSearchModal = document.querySelector('#youtubeSearchModal');
 const closeYoutubeSearch = document.querySelector('#closeYoutubeSearch');
 const youtubeSearchRequest = document.querySelector('#youtubeSearchRequest');
@@ -134,6 +142,8 @@ let archiveSupported = true;
 let activeYoutubeRequestId = null;
 let karaokePreflightIssues = new Map();
 let karaokePreflightRunning = false;
+let approvedSongCatalog = [];
+let catalogSaving = false;
 const karaokeControlChannel = 'BroadcastChannel' in window ? new BroadcastChannel('dropmysong-karaoke-control') : null;
 
 initI18n();
@@ -171,6 +181,7 @@ async function enterDashboard() {
   loginView.classList.add('hidden');
   dashboardView.classList.remove('hidden');
   await loadEvents();
+  void loadApprovedSongCatalog();
   setTab(currentTab);
 }
 
@@ -458,6 +469,9 @@ function bindRequestActions(container, type, canReorder = false) {
   container.querySelectorAll('[data-youtube-recheck]').forEach(button => {
     button.addEventListener('click', () => recheckKaraokeVideo(button.dataset.youtubeRecheck));
   });
+  container.querySelectorAll('[data-karaoke-catalog-approve]').forEach(button => {
+    button.addEventListener('click', () => approveRequestForCatalog(button.dataset.karaokeCatalogApprove, button));
+  });
   container.querySelectorAll('[data-karaoke-play]').forEach(button => {
     button.addEventListener('click', () => sendKaraokeControl('play', button.dataset.karaokePlay));
   });
@@ -718,6 +732,133 @@ async function validateYoutubeVideo(url, force = false) {
   return validation;
 }
 
+
+function catalogNotice(text, error = false) {
+  if (!karaokeCatalogNotice) return;
+  karaokeCatalogNotice.textContent = text;
+  karaokeCatalogNotice.style.color = error ? '#ffabb9' : '#b3e9df';
+}
+
+function renderApprovedSongCatalog() {
+  if (!karaokeCatalogAdminList) return;
+  karaokeCatalogCount.textContent = String(approvedSongCatalog.length);
+  if (!approvedSongCatalog.length) {
+    karaokeCatalogAdminList.innerHTML = '<p class="muted">No approved songs yet. Add a verified karaoke video above or approve one from a request.</p>';
+    return;
+  }
+  const ordered = [...approvedSongCatalog].sort((a, b) =>
+    a.artist.localeCompare(b.artist) || a.song.localeCompare(b.song));
+  karaokeCatalogAdminList.innerHTML = ordered.map(row => `
+    <div class="karaoke-catalog-admin-song">
+      <span>
+        <strong>${escapeHtml(row.song)}</strong>
+        <small>${escapeHtml(row.artist)}</small>
+      </span>
+      <button type="button" data-karaoke-catalog-remove="${escapeHtml(row.id)}"
+          aria-label="Remove ${escapeHtml(row.song)} from guest song list">Remove</button>
+    </div>`).join('');
+}
+
+async function loadApprovedSongCatalog() {
+  if (!session?.user?.id) return;
+  const { data, error } = await supabase.from('dropmysong_karaoke_catalog')
+    .select('id,artist,song,video_url')
+    .eq('owner_id', session.user.id).eq('is_active', true)
+    .order('artist', { ascending: true }).limit(500);
+  if (error) {
+    catalogNotice(error.message || 'Could not load the guest song list.', true);
+    return;
+  }
+  approvedSongCatalog = data || [];
+  renderApprovedSongCatalog();
+  if (activeEvent) renderKaraokeRequests();
+}
+
+async function approveCatalogEntry(artist, song, sourceUrl) {
+  if (catalogSaving) return false;
+  const normalizedUrl = canonicalYoutubeUrl(sourceUrl);
+  if (!session?.user?.id || !artist?.trim() || !song?.trim() || !normalizedUrl) {
+    catalogNotice('Provide an artist, song title and valid YouTube karaoke URL.', true);
+    return false;
+  }
+  catalogSaving = true;
+  karaokeCatalogAddButton.disabled = true;
+  catalogNotice('Checking YouTube playback eligibility…');
+  try {
+    // Only explicit DJ approvals enter the guest catalog. A regular YouTube
+    // search result or a guest-submitted video never becomes approved by itself.
+    const check = await validateYoutubeVideo(normalizedUrl, true);
+    if (!check.valid || check.embeddable === false) {
+      throw new Error(check.error || 'This video is not publicly embeddable on Karaoke TV. Choose another version.');
+    }
+    const existing = approvedSongCatalog.find(item =>
+      item.artist.trim().toLowerCase() === artist.trim().toLowerCase() &&
+      item.song.trim().toLowerCase() === song.trim().toLowerCase());
+    const values = {
+      artist: artist.trim().slice(0, 120),
+      song: song.trim().slice(0, 160),
+      video_url: normalizedUrl,
+      approved_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const write = existing
+      ? await supabase.from('dropmysong_karaoke_catalog').update(values)
+          .eq('id', existing.id).eq('owner_id', session.user.id)
+      : await supabase.from('dropmysong_karaoke_catalog')
+          .insert({ ...values, owner_id: session.user.id });
+    if (write.error) throw write.error;
+    catalogNotice('✓ Approved! Guests can now pick this song from the Karaoke TV list.');
+    await loadApprovedSongCatalog();
+    return true;
+  } catch (error) {
+    catalogNotice(error?.message || 'Could not add song to the list.', true);
+    return false;
+  } finally {
+    catalogSaving = false;
+    karaokeCatalogAddButton.disabled = false;
+  }
+}
+
+async function approveRequestForCatalog(id, button) {
+  const row = requests.find(item => item.id === id && item.request_type === 'karaoke');
+  if (!row) return;
+  const url = row.karaoke_video_url || row.song_url || '';
+  if (!youtubeVideoId(url)) return;
+  button.disabled = true;
+  try {
+    const saved = await approveCatalogEntry(row.artist, row.song, url);
+    if (saved) showDashboardNotice('Karaoke added to the guest song list.', 'success');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+karaokeCatalogAddForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const saved = await approveCatalogEntry(
+    karaokeCatalogArtist.value,
+    karaokeCatalogSong.value,
+    karaokeCatalogVideo.value
+  );
+  if (saved) karaokeCatalogAddForm.reset();
+});
+
+karaokeCatalogAdminList?.addEventListener('click', async event => {
+  const button = event.target.closest('[data-karaoke-catalog-remove]');
+  if (!button || !session?.user?.id) return;
+  button.disabled = true;
+  const { error } = await supabase.from('dropmysong_karaoke_catalog').delete()
+    .eq('id', button.dataset.karaokeCatalogRemove)
+    .eq('owner_id', session.user.id);
+  if (error) {
+    catalogNotice(error.message || 'Could not remove song.', true);
+    button.disabled = false;
+    return;
+  }
+  catalogNotice('Song removed from the guest list.');
+  await loadApprovedSongCatalog();
+});
+
 async function recheckKaraokeVideo(id) {
   const row = requests.find(item => item.id === id);
   if (!row) return;
@@ -898,6 +1039,9 @@ function requestCard(row, index, type, canReorder = false) {
         </div>`;
   }
 
+  const catalogEntry = type === 'karaoke' ? approvedSongCatalog.find(item =>
+    item.artist.trim().toLowerCase() === String(row.artist || '').trim().toLowerCase() &&
+    item.song.trim().toLowerCase() === String(row.song || '').trim().toLowerCase()) : null;
   const karaokeProviderTools = type === 'karaoke' ? `
     <div class="karaoke-provider-tools">
       <span class="request-meta-chip ${karaokeVideoReady ? 'confirmed' : 'pending'}">${karaokeVideoReady ? '▶ YouTube ready' : '⚠ YouTube video needed'}</span>
@@ -906,6 +1050,7 @@ function requestCard(row, index, type, canReorder = false) {
         <button type="button" class="action-button" data-youtube-search="${row.id}">🔎 ${escapeHtml(t('dashboard.searchYoutube'))}</button>
         <button type="button" class="action-button ${karaokeVideoReady ? '' : 'primary'}" data-karaoke-video="${row.id}">${escapeHtml(karaokeVideoReady ? t('dashboard.changeYoutubeVideo') : t('dashboard.setYoutubeVideo'))}</button>
         ${karaokeVideoReady ? `<button type="button" class="action-button" data-youtube-recheck="${row.id}">✓ ${escapeHtml(t('dashboard.recheckYoutube'))}</button>` : ''}
+        ${karaokeVideoReady ? `<button type="button" class="action-button" data-karaoke-catalog-approve="${row.id}">${escapeHtml(catalogEntry ? '↻ Update approved version' : '＋ Add to guest song list')}</button>` : ''}
       </div>
     </div>` : '';
 
