@@ -45,6 +45,9 @@ const playedCount = document.querySelector('#playedCount');
 const karaokePlayedList = document.querySelector('#karaokePlayedList');
 const karaokePlayedCount = document.querySelector('#karaokePlayedCount');
 const openKaraokePlayer = document.querySelector('#openKaraokePlayer');
+const karaokeTvPairCode = document.querySelector('#karaokeTvPairCode');
+const karaokeTvPairButton = document.querySelector('#karaokeTvPairButton');
+const karaokeTvPairNotice = document.querySelector('#karaokeTvPairNotice');
 const karaokeTvConnection = document.querySelector('#karaokeTvConnection');
 const karaokeTvConnectionText = document.querySelector('#karaokeTvConnectionText');
 const karaokeControlSinger = document.querySelector('#karaokeControlSinger');
@@ -1750,6 +1753,41 @@ copyKaraokeLink.addEventListener('click', async () => {
   if (!activeEvent) return;
   await copyText(karaokeLinkBox.textContent);
   showDashboardNotice(t('dashboard.linkCopied'), 'success');
+});
+
+karaokeTvPairButton?.addEventListener('click', async () => {
+  const code = karaokeTvPairCode.value.trim();
+  const fr = getLanguage() === 'fr';
+  if (!activeEvent) {
+    karaokeTvPairNotice.textContent = fr ? 'Sélectionne un événement.' : 'Select an event first.';
+    return;
+  }
+  if (!/^[0-9]{6}$/.test(code)) {
+    karaokeTvPairNotice.textContent = fr ? 'Entre le code de 6 chiffres affiché sur la TV.' : 'Enter the six-digit code shown on your TV.';
+    karaokeTvPairCode.focus();
+    return;
+  }
+  karaokeTvPairButton.disabled = true;
+  karaokeTvPairNotice.textContent = fr ? 'Connexion de la TV…' : 'Connecting TV…';
+  try {
+    const { data, error } = await supabase.rpc('claim_dropmysong_tv_pair', {
+      p_code: code,
+      p_event_id: activeEvent.id,
+    });
+    if (error) throw error;
+    if (!data) throw new Error(fr ? 'Code invalide, expiré ou déjà utilisé.' : 'Invalid, expired, or already-used TV code.');
+    karaokeTvPairCode.value = '';
+    karaokeTvPairNotice.textContent = fr
+      ? '✓ TV jumelée ! Elle va ouvrir le karaoké automatiquement.'
+      : '✓ TV paired! It will open Karaoke TV automatically.';
+  } catch (error) {
+    karaokeTvPairNotice.textContent = error.message || 'Could not pair this TV.';
+  } finally {
+    karaokeTvPairButton.disabled = false;
+  }
+});
+karaokeTvPairCode?.addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); karaokeTvPairButton.click(); }
 });
 
 openKaraokePlayer.addEventListener('click', () => {
