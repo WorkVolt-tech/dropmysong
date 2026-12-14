@@ -38,6 +38,7 @@ const karaokeReadyAlert = document.querySelector('#karaokeReadyAlert');
 const karaokeReadySong = document.querySelector('#karaokeReadySong');
 const readyAcknowledge = document.querySelector('#readyAcknowledge');
 const songUrlInput = document.querySelector('#songUrl');
+const songUrlLabel = songUrlInput.closest('label');
 const artistInput = document.querySelector('#artist');
 const songInput = document.querySelector('#song');
 const songLinkPreview = document.querySelector('#songLinkPreview');
@@ -86,6 +87,7 @@ function clearKaraokeLibrarySelection(removeLink = false) {
   }
   selectedKaraokeCatalog = null;
   karaokeLibrarySelected.classList.add('hidden');
+  songUrlLabel.classList.remove('hidden');
 }
 
 function shuffleKaraokeCatalog() {
@@ -193,7 +195,11 @@ karaokeLibraryList.addEventListener('click', event => {
   artistInput.value = row.artist;
   songInput.value = row.song;
   songUrlInput.value = row.video_url;
-  songUrlInput.dispatchEvent(new Event('input', { bubbles: true }));
+  // The approved video is attached invisibly; guests only need to enter
+  // their name, not interact with a long YouTube URL on a phone.
+  songUrlLabel.classList.add('hidden');
+  songLinkPreview.replaceChildren();
+  songLinkPreview.classList.add('hidden');
   karaokeLibrarySelectedText.textContent = karaokeText(
     `✓ Selected: ${row.song} — ${row.artist}`,
     `✓ Choisie : ${row.song} — ${row.artist}`
