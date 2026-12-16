@@ -45,6 +45,7 @@ const playedCount = document.querySelector('#playedCount');
 const karaokePlayedList = document.querySelector('#karaokePlayedList');
 const karaokePlayedCount = document.querySelector('#karaokePlayedCount');
 const openKaraokePlayer = document.querySelector('#openKaraokePlayer');
+const copyTvDownloaderCode = document.querySelector('#copyTvDownloaderCode');
 const karaokeTvPairCode = document.querySelector('#karaokeTvPairCode');
 const karaokeTvPairButton = document.querySelector('#karaokeTvPairButton');
 const karaokeTvPairNotice = document.querySelector('#karaokeTvPairNotice');
@@ -1898,6 +1899,15 @@ copyKaraokeLink.addEventListener('click', async () => {
   if (!activeEvent) return;
   await copyText(karaokeLinkBox.textContent);
   showDashboardNotice(t('dashboard.linkCopied'), 'success');
+});
+
+copyTvDownloaderCode?.addEventListener('click', async () => {
+  try {
+    await copyText('3418627');
+    showDashboardNotice(t('dashboard.tvCodeCopied'), 'success');
+  } catch (error) {
+    showDashboardNotice(t('dashboard.tvCopyFailed'), 'error');
+  }
 });
 
 karaokeTvPairButton?.addEventListener('click', async () => {
