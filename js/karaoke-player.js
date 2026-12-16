@@ -77,7 +77,7 @@ let refreshQueued = false;
 let playRequested = false;
 let actualAutoplayBlock = false;
 let launchInProgress = false;
-let autoLaunchRequest = '';
+
 const karaokeControlChannel = 'BroadcastChannel' in window ? new BroadcastChannel('dropmysong-karaoke-control') : null;
 
 const tvStates = {
@@ -111,7 +111,7 @@ const tvStates = {
   },
   blocked: {
     badge: 'AUTOPLAY BLOCKED',
-    hint: 'This browser rejected playback with sound. Allow autoplay on the TV browser.'
+    hint: 'This browser rejected playback with sound. Allow autoplay on the TV browser.',
     overlay: true,
     icon: '▶',
     eyebrow: 'TV PLAYBACK BLOCKED',
@@ -263,6 +263,8 @@ function attemptPlayback(restart = false) {
   cancelStart();
   actualAutoplayBlock = false;
   playRequested = true;
+  hideFallback();
+  playerElement.classList.remove('hidden');
   const serial = playbackAttempt;
   const player = youtubePlayer;
   const requestId = currentRequestId;
@@ -321,7 +323,7 @@ function stopVideo(preservePending = false) {
   youtubeLoadSerial++;
   loadingVideoId = '';
   launchInProgress = false;
-  autoLaunchRequest = '';
+
   cancelStart();
   loadedRequestId = '';
   currentVideoId = '';
@@ -372,7 +374,7 @@ async function mountYoutubeForStart() {
   const serial = ++youtubeLoadSerial;
   launchInProgress = true;
   loadingVideoId = videoId;
-  autoLaunchRequest = requestId;
+
   actualAutoplayBlock = false;
   playRequested = true;
   setTvState('starting');
@@ -385,7 +387,7 @@ async function mountYoutubeForStart() {
     if (pendingPlayRequestId !== requestId) {
       launchInProgress = false;
       loadingVideoId = '';
-      autoLaunchRequest = '';
+
       return;
     }
     const iframe = document.createElement('iframe');
