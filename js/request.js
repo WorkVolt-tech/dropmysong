@@ -97,8 +97,8 @@ function labelSelectedSong() {
   karaokeLibrarySelectedText.textContent = row.approved
     ? karaokeText(`✓ TV-approved version: ${row.song} — ${row.artist}`,
         `✓ Version TV approuvée : ${row.song} — ${row.artist}`)
-    : karaokeText(`✓ Suggested song: ${row.song} — ${row.artist} (DJ chooses video)`,
-        `✓ Chanson suggérée : ${row.song} — ${row.artist} (vidéo choisie par le DJ)`);
+    : karaokeText(`✓ Karaoke video selected: ${row.song} — ${row.artist} (TV not yet verified)`,
+        `✓ Vidéo karaoké choisie : ${row.song} — ${row.artist} (lecture TV à vérifier)`);
 }
 
 function sortKaraokeCatalog(rows) {
@@ -121,8 +121,8 @@ function renderKaraokeLibrary() {
   karaokeLibraryClear.textContent = karaokeText('Change', 'Changer');
   const footnote = karaokeLibraryPanel.querySelector('.karaoke-library-footnote');
   footnote.textContent = karaokeText(
-    'Choose an approved video or enter any artist and song manually below. Playback still depends on YouTube.',
-    'Choisis une vidéo approuvée ou saisis un artiste et une chanson manuellement ci-dessous. La lecture dépend toujours de YouTube.'
+    'Choose a karaoke video or enter any artist and song manually below. TV-approved versions have passed the DJ's video checks.',
+    'Choisis une vidéo karaoké ou saisis un artiste et une chanson manuellement ci-dessous. Les versions approuvées ont passé les vérifications du DJ.'
   );
 
   const query = karaokeLibrarySearch.value.trim().toLocaleLowerCase();
@@ -151,14 +151,14 @@ function renderKaraokeLibrary() {
         <small>${escapeHtml(row.song)}</small>
         <small class="karaoke-library-status ${row.approved ? 'approved' : ''}">
           ${row.approved ? karaokeText('✓ TV-approved version', '✓ Version approuvée TV')
-            : karaokeText('Suggested song · DJ selects video', 'Chanson suggérée · vidéo choisie par le DJ')}
+            : karaokeText('Karaoke video linked · TV not yet verified', 'Vidéo karaoké liée · lecture TV à vérifier')}
         </small>
       </span>
       <button type="button" data-karaoke-library-pick="${escapeHtml(row.id)}">
         ${karaokeText('Choose', 'Choisir')}
       </button>
     </article>
-  `).join('') : `<p class="muted">${karaokeText('No matching approved videos. Enter a song manually below.', 'Aucune vidéo approuvée correspondante. Saisis une chanson manuellement ci-dessous.')}</p>`;
+  `).join('') : `<p class="muted">${karaokeText('No matching karaoke videos. Enter a song manually below.', 'Aucune vidéo karaoké correspondante. Saisis une chanson manuellement ci-dessous.')}</p>`;
 }
 
 async function loadKaraokeCatalog() {
