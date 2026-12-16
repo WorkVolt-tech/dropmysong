@@ -74,6 +74,11 @@ export default {
     const message = {
       action:'play',event_id:body.event_id,request_id:body.request_id,sent_at:Date.now(),source:'mc'
     };
+    // The existing invitation/host authorization and request checks above
+    // also authorize saving the playback command for the paired TV.
+    const {error:saveError} = await admin.from('events').update({karaoke_control:message})
+      .eq('id',body.event_id);
+    if(saveError) return json({error:'Could not save Karaoke TV start command'},500);
     const sent = await fetch(url + '/realtime/v1/api/broadcast', {
       method:'POST',
       headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},
@@ -84,7 +89,8 @@ export default {
     });
     if(!sent.ok) {
       console.error('MC karaoke broadcast failed',sent.status,await sent.text());
-      return json({error:'Could not signal Karaoke TV. Confirm the TV is online.'},502);
+      // The TV can recover the saved command through its stage poll.
+      return json({ok:true,action:'play',request_id:body.request_id,delivery:'polling'});
     }
     return json({ok:true,action:'play',request_id:body.request_id});
   }
