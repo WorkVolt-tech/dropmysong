@@ -24,6 +24,31 @@ export const karaokeSuggestions = Object.freeze([
   { artist: 'Édith Piaf', song: 'La Vie en Rose' },
 ]);
 
+// Additional USA favourites: selected from karaoke songs frequently performed
+// in the United States. These are song requests, not pre-approved TV videos.
+export const karaokeUSASuggestions = Object.freeze([
+  { artist: 'Teddy Swims', song: 'Lose Control' },
+  { artist: 'Chris Stapleton', song: 'Tennessee Whiskey' },
+  { artist: 'Carrie Underwood', song: 'Before He Cheats' },
+  { artist: 'John Denver', song: 'Take Me Home, Country Roads' },
+  { artist: 'Gloria Gaynor', song: 'I Will Survive' },
+  { artist: 'Miley Cyrus', song: 'Party in the U.S.A.' },
+  { artist: 'Linkin Park', song: 'In the End' },
+  { artist: 'Brooks & Dunn', song: 'Neon Moon' },
+  { artist: 'Sublime', song: 'Santeria' },
+  { artist: 'Garth Brooks', song: 'Friends in Low Places' },
+  { artist: 'Keyshia Cole', song: 'Love' },
+  { artist: "The B-52's", song: 'Love Shack' },
+  { artist: 'Billy Joel', song: 'Piano Man' },
+  { artist: 'The Killers', song: 'Mr. Brightside' },
+  { artist: 'TLC', song: 'No Scrubs' },
+  { artist: 'Johnny Cash', song: 'Ring of Fire' },
+  { artist: 'Darius Rucker', song: 'Wagon Wheel' },
+  { artist: 'Bon Jovi', song: "Livin' on a Prayer" },
+  { artist: 'Kelly Clarkson', song: 'Since U Been Gone' },
+  { artist: 'Selena', song: 'Como La Flor' },
+]);
+
 function songKey(row) {
   const normalize = value => String(value || '').normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -37,21 +62,28 @@ function songKey(row) {
  */
 export function mergeKaraokeCatalog(approved = []) {
   const entries = new Map();
-  karaokeSuggestions.forEach((row, index) => {
-    entries.set(songKey(row), {
-      ...row,
-      id: `karaoke-suggestion-${index + 1}`,
-      video_url: '',
-      approved: false,
+  for (const [group, suggestions] of [
+    ['popular', karaokeSuggestions], ['usa', karaokeUSASuggestions],
+  ]) {
+    suggestions.forEach((row, index) => {
+      entries.set(songKey(row), {
+        ...row,
+        id: `karaoke-${group}-suggestion-${index + 1}`,
+        group,
+        video_url: '',
+        approved: false,
+      });
     });
-  });
+  }
   (approved || []).forEach(row => {
     if (!row?.artist || !row?.song) return;
     const key = songKey(row);
+    const existing = entries.get(key);
     entries.set(key, {
       id: row.id || `karaoke-approved-${entries.size + 1}`,
       artist: row.artist,
       song: row.song,
+      group: existing?.group || 'popular',
       video_url: row.video_url || '',
       approved: Boolean(row.video_url),
     });
