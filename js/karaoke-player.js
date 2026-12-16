@@ -243,8 +243,8 @@ function loadYoutubeApi() {
   return youtubeApiReady;
 }
 
-// Start through the original YouTube IFrame API, retaining a local fallback
-// only when the TV browser actually rejects audible autoplay.
+// Restore the early direct YouTube control path: one playVideo call on
+// the already-loaded player, with no pre-play mute/unmute or state gate.
 function cancelStart() {
   clearTimeout(playStartTimer);
   playbackAttempt++;
@@ -258,51 +258,38 @@ function attemptPlayback(restart = false) {
     return;
   }
   cancelStart();
-  playRequested = true;
   actualAutoplayBlock = false;
+  playRequested = true;
   const serial = playbackAttempt;
-  const requestId = currentRequestId;
-  const videoId = currentVideoId;
   const player = youtubePlayer;
-  let retries = 0;
-  const stillCurrent = () => serial === playbackAttempt && requestId === currentRequestId &&
-    videoId === currentVideoId && player === youtubePlayer && playRequested;
+  const requestId = currentRequestId;
   setTvState('starting');
-  function play(first = false) {
-    if (!stillCurrent()) return;
-    try {
-      // Preserve the normal, already-loaded YouTube video and its position.
-      if (first && restart) player.seekTo(0, true);
-      // An unsupported volume operation must never prevent the play command.
-      try { player.unMute?.(); } catch {}
-      player.playVideo();
-    } catch (error) { console.warn('Karaoke TV playback attempt failed', error); }
-  }
-  function check() {
-    if (!stillCurrent() || stateBadge.classList.contains('fallback')) return;
-    let state;
-    try { state = player.getPlayerState?.(); } catch {}
-    if (state === window.YT?.PlayerState?.PLAYING) {
-      setTvState('playing');
-      sendRemoteHeartbeat();
-      return;
-    }
-    if (retries++ < 3) {
-      if (state !== window.YT?.PlayerState?.BUFFERING) play();
-      playStartTimer = setTimeout(check, 3000);
-      return;
-    }
+  try {
+    if (restart) player.seekTo(0, true);
+    player.playVideo();
+  } catch (error) {
+    console.warn('Karaoke TV play command failed', error);
+    showNotice('YouTube did not accept the play command. Retry from the DJ dashboard.');
     playRequested = false;
-    setTvState('blocked');
-    if (!actualAutoplayBlock) {
-      playbackTitle.textContent = 'Playback did not respond.';
-      playbackCopy.textContent = 'The DJ command arrived, but YouTube did not report playback. Retry Start from the DJ Dashboard.';
-      videoHint.textContent = 'Start command received; YouTube did not begin playback.';
-    }
     sendRemoteHeartbeat();
+    return;
   }
-  play(true);
-  if (!stateBadge.classList.contains('playing')) playStartTimer = setTimeout(check, 3000);
+  if (stateBadge.classList.contains('starting')) {
+    playStartTimer = setTimeout(() => {
+      if (serial !== playbackAttempt || player !== youtubePlayer || requestId !== currentRequestId) return;
+      const state = player.getPlayerState?.();
+      if (state === window.YT?.PlayerState?.PLAYING) {
+        setTvState('playing');
+        sendRemoteHeartbeat();
+      } else if (actualAutoplayBlock) {
+        setTvState('blocked');
+        sendRemoteHeartbeat();
+      } else {
+        videoHint.textContent = 'Play requested — awaiting YouTube.';
+        sendRemoteHeartbeat();
+      }
+    }, 15000);
+  }
   sendRemoteHeartbeat();
 }
 
@@ -404,6 +391,8 @@ async function loadVideo(url) {
           }
           youtubePlayerReady = true;
           loadingVideoId = '';
+          // Match the original player-ready behavior: cue without starting the singer.
+          if (!pendingPlayRequestId) { try { event.target.pauseVideo(); } catch {} }
           if (pendingPlayRequestId && pendingPlayRequestId === currentRequestId) {
             pendingPlayRequestId = '';
             attemptPlayback();
@@ -416,10 +405,6 @@ async function loadVideo(url) {
           if (serial !== youtubeLoadSerial) return;
           const state = Number(event.data);
           if (state === window.YT.PlayerState.PLAYING) {
-            if (!playRequested && ['called','stopped','paused'].some(name=>stateBadge.classList.contains(name))) {
-              try { event.target.pauseVideo(); } catch {}
-              return;
-            }
             clearTimeout(playStartTimer);
             setTvState('playing');
             sendRemoteHeartbeat();
@@ -438,10 +423,9 @@ async function loadVideo(url) {
         onAutoplayBlocked: () => {
           if (serial !== youtubeLoadSerial) return;
           if (youtubePlayer?.getPlayerState?.() === window.YT?.PlayerState?.PLAYING) return;
+          if (!playRequested || !stateBadge.classList.contains('starting')) return;
           actualAutoplayBlock = true;
-          // Do not interrupt a pending retry. A genuine block is shown after retries.
-          if (playRequested) return;
-          if (!stateBadge.classList.contains('starting')) return;
+          clearTimeout(playStartTimer);
           setTvState('blocked');
           sendRemoteHeartbeat();
         },
