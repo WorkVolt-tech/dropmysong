@@ -158,11 +158,25 @@
             <section class="panel karaoke-tv-launch-card">
               <p class="eyebrow" data-i18n="dashboard.karaokeDisplay">KARAOKE DISPLAY</p>
               <h2 data-i18n="dashboard.karaokeTvTitle">TV / Projector</h2>
+              <div class="tv-install-guide" aria-label="Install DropMySong on Fire TV">
+                <p class="eyebrow" data-i18n="dashboard.tvInstallHeading">INSTALL ON FIRE TV</p>
+                <p class="tv-install-step" data-i18n="dashboard.tvInstallStepOne">1. Open the Downloader app on your Fire Stick.</p>
+                <div class="tv-downloader-code-row">
+                  <div>
+                    <span class="tv-code-label" data-i18n="dashboard.tvDownloaderCode">Downloader code</span>
+                    <strong class="tv-downloader-code" aria-label="Downloader code 3418627">3418627</strong>
+                  </div>
+                  <button id="copyTvDownloaderCode" type="button" class="secondary-button" data-i18n="dashboard.tvCopyCode">Copy code</button>
+                </div>
+                <p class="tv-install-step" data-i18n="dashboard.tvInstallStepTwo">2. Enter 3418627, download, and install DropMySong Karaoke TV.</p>
+                <p class="tv-install-step" data-i18n="dashboard.tvInstallStepThree">3. Open the TV app; use its six-digit pairing code below to connect your event.</p>
+                <a class="tv-apk-link" href="https://github.com/WorkVolt-tech/dropmysong/releases/download/dropmysong-tv-v1.0.0/DropMySong-TV-v1.0.0.apk" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.tvDirectApk">Direct APK download (alternative)</a>
+              </div>
               <p class="muted" data-i18n="dashboard.karaokeTvCopy">Open the fullscreen karaoke player on the display connected to this computer.</p>
               <button id="openKaraokePlayer" class="primary-button" type="button" data-i18n="dashboard.openKaraokeTv">Open Karaoke TV</button>
               <div class="tv-pair-panel">
-                <strong>📺 Pair a Fire TV / Android TV</strong>
-                <p class="muted">Install the DropMySong TV APK, open it, and enter the six-digit code it shows. The TV will connect to your selected event automatically.</p>
+                <strong data-i18n="dashboard.tvPairHeading">📺 Pair a Fire TV / Android TV</strong>
+                <p class="muted" data-i18n="dashboard.tvPairCopy">After installing the TV app, enter the six-digit code shown on the TV to connect it to your selected event.</p>
                 <div class="tv-pair-form">
                   <label for="karaokeTvPairCode" class="sr-only">Six-digit TV pairing code</label>
                   <input id="karaokeTvPairCode" inputmode="numeric" pattern="[0-9]{6}" type="text" autocomplete="one-time-code" maxlength="6" placeholder="TV code · 6 digits" />
