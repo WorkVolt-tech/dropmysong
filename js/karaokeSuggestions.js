@@ -2,6 +2,7 @@
 // Suggestions are song ideas, NOT validated YouTube videos. Only the DJ's
 // explicitly approved catalog includes a checked karaoke video URL.
 export const karaokeSuggestions = Object.freeze([
+  // Popular karaoke requests, all in one searchable list.
   { artist: 'Neil Diamond', song: 'Sweet Caroline' },
   { artist: 'ABBA', song: 'Dancing Queen' },
   { artist: 'Queen', song: 'Bohemian Rhapsody' },
@@ -22,11 +23,6 @@ export const karaokeSuggestions = Object.freeze([
   { artist: 'Sabrina Carpenter', song: 'Espresso' },
   { artist: 'Chappell Roan', song: 'Pink Pony Club' },
   { artist: 'Édith Piaf', song: 'La Vie en Rose' },
-]);
-
-// Additional USA favourites: selected from karaoke songs frequently performed
-// in the United States. These are song requests, not pre-approved TV videos.
-export const karaokeUSASuggestions = Object.freeze([
   { artist: 'Teddy Swims', song: 'Lose Control' },
   { artist: 'Chris Stapleton', song: 'Tennessee Whiskey' },
   { artist: 'Carrie Underwood', song: 'Before He Cheats' },
@@ -47,6 +43,16 @@ export const karaokeUSASuggestions = Object.freeze([
   { artist: 'Bon Jovi', song: "Livin' on a Prayer" },
   { artist: 'Kelly Clarkson', song: 'Since U Been Gone' },
   { artist: 'Selena', song: 'Como La Flor' },
+  { artist: 'Radiohead', song: 'Creep' },
+  { artist: 'a-ha', song: 'Take On Me' },
+  { artist: 'HUNTR/X', song: 'Golden' },
+  { artist: '4 Non Blondes', song: "What's Up?" },
+  { artist: 'Fleetwood Mac', song: 'Dreams' },
+  { artist: 'Frank Sinatra', song: 'Fly Me to the Moon' },
+  { artist: 'Alicia Keys', song: "If I Ain't Got You" },
+  { artist: 'Mario', song: 'Let Me Love You' },
+  { artist: 'Vanessa Carlton', song: 'A Thousand Miles' },
+  { artist: 'Goo Goo Dolls', song: 'Iris' },
 ]);
 
 function songKey(row) {
@@ -62,28 +68,21 @@ function songKey(row) {
  */
 export function mergeKaraokeCatalog(approved = []) {
   const entries = new Map();
-  for (const [group, suggestions] of [
-    ['popular', karaokeSuggestions], ['usa', karaokeUSASuggestions],
-  ]) {
-    suggestions.forEach((row, index) => {
-      entries.set(songKey(row), {
-        ...row,
-        id: `karaoke-${group}-suggestion-${index + 1}`,
-        group,
-        video_url: '',
-        approved: false,
-      });
+  karaokeSuggestions.forEach((row, index) => {
+    entries.set(songKey(row), {
+      ...row,
+      id: `karaoke-suggestion-${index + 1}`,
+      video_url: '',
+      approved: false,
     });
-  }
+  });
   (approved || []).forEach(row => {
     if (!row?.artist || !row?.song) return;
     const key = songKey(row);
-    const existing = entries.get(key);
     entries.set(key, {
       id: row.id || `karaoke-approved-${entries.size + 1}`,
       artist: row.artist,
       song: row.song,
-      group: existing?.group || 'popular',
       video_url: row.video_url || '',
       approved: Boolean(row.video_url),
     });
