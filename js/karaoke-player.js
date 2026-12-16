@@ -398,8 +398,8 @@ async function loadVideo(url) {
   try {
     await loadYoutubeApi();
     if (serial !== youtubeLoadSerial || currentVideoId !== videoId) return false;
-    // YouTube replaces the mount node with its iframe. Never pass the stable
-    // playerElement wrapper itself, otherwise subsequent songs cannot mount.
+    // Set autoplay delegation before loading the cross-origin iframe.
+    // Keep the same iframe for subsequent singers.
     const mount = document.createElement('iframe');
     mount.id = `karaokeYoutubeMount-${serial}`;
     mount.title = 'YouTube karaoke player';
@@ -425,7 +425,7 @@ async function loadVideo(url) {
       },
       events: {
         onReady: () => {
-          if (serial !== youtubeLoadSerial && !youtubePlayerReady) return;
+          if (serial !== youtubeLoadSerial) return;
           youtubePlayerReady = true;
           loadingVideoId = '';
           if (pendingPlayRequestId && pendingPlayRequestId === currentRequestId) {
@@ -441,6 +441,10 @@ async function loadVideo(url) {
           const state = Number(event.data);
           if (!currentRequestId || !currentVideoId) return;
           if (state === window.YT.PlayerState.PLAYING) {
+            if (!startRequested && stateBadge.classList.contains('called')) {
+              try { youtubePlayer.pauseVideo(); } catch {}
+              return;
+            }
             clearTimeout(playStartTimer);
             setTvState('playing');
             sendRemoteHeartbeat();
@@ -643,6 +647,10 @@ function handleKaraokeControl(message) {
     if (message.action === 'play' || message.action === 'restart') {
       pendingPlayRequestId = message.request_id;
       setTvState('starting');
+    } else {
+      pendingPlayRequestId = '';
+      cancelPlaybackAttempt();
+      setTvState(message.action === 'pause' ? 'paused' : 'stopped');
     }
     return;
   }
