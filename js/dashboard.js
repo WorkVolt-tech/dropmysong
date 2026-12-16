@@ -2454,10 +2454,13 @@ function updateDashboardHeader() {
 function renderEventLinksAndQr() {
   if (!activeEvent) return;
   const guestUrl = buildGuestUrl(activeEvent.slug);
+  const karaokeGuestUrl = buildGuestUrl(activeEvent.slug, 'karaoke');
+  // The main event QR still offers Song and Karaoke. The dedicated karaoke
+  // QR jumps directly to the karaoke request form and open suggestions.
   eventLinkBox.textContent = guestUrl;
-  karaokeLinkBox.textContent = guestUrl;
+  karaokeLinkBox.textContent = karaokeGuestUrl;
   renderQrCode(songQr, guestUrl);
-  renderQrCode(karaokeQr, guestUrl);
+  renderQrCode(karaokeQr, karaokeGuestUrl);
 }
 
 function clearQr(container) {
