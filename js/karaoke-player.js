@@ -111,12 +111,12 @@ const tvStates = {
   },
   blocked: {
     badge: 'AUTOPLAY BLOCKED',
-    hint: 'This browser rejected playback with sound. Allow autoplay on the TV browser.',
+    hint: 'Automatic playback was blocked. Press Start on this TV to continue.',
     overlay: true,
     icon: '▶',
     eyebrow: 'TV PLAYBACK BLOCKED',
     title: 'Autoplay is blocked.',
-    copy: 'Allow video and audio autoplay in the TV browser, or use the dedicated TV app.',
+    copy: 'Press Start on this TV to play the video with sound. The DJ can still control playback remotely.',
   },
   paused: {
     badge: 'PAUSED',
@@ -157,7 +157,7 @@ function setTvState(state) {
   stateBadge.textContent = config.badge;
   stateBadge.className = `karaoke-state-badge ${state}`;
   videoHint.textContent = config.hint || '';
-  const manualAvailable = false; // TV is a display; playback is controlled by DJ/MC.
+  const manualAvailable = state === 'blocked' && !!currentVideoId && youtubePlayerReady;
   manualPlayButton.classList.toggle('hidden', !manualAvailable);
   manualPlayButton.textContent = state === 'paused' ? '▶ Resume on this TV'
     : state === 'stopped' ? '▶ Restart on this TV'
@@ -290,7 +290,10 @@ function attemptPlayback(restart = false) {
         setTvState('blocked');
         sendRemoteHeartbeat();
       } else {
-        videoHint.textContent = 'Play requested — awaiting YouTube.';
+        setTvState('blocked');
+        playbackTitle.textContent = 'Playback has not started.';
+        playbackCopy.textContent = 'Press Start on this TV if the video is not playing.';
+        videoHint.textContent = 'Automatic playback has not started.';
         sendRemoteHeartbeat();
       }
     }, 15000);
@@ -745,7 +748,9 @@ function startRealtime() {
 manualPlayButton.addEventListener('click', () => {
   // This local TV button supplies the user activation required on devices
   // that block scripted YouTube playback from a remote DJ/MC command.
-  attemptPlayback(stateBadge.classList.contains('stopped'));
+  if (!youtubePlayerReady || !youtubePlayer || !currentRequestId) return;
+  // Keep the playVideo call synchronous within the actual local user gesture.
+  attemptPlayback(false);
 });
 
 openYoutubeFallback.addEventListener('click', () => {
