@@ -433,7 +433,7 @@ export default function GuestRequestForm({ event, slug, language }) {
     {options?.karaoke_enabled!==false && <div className="react-karaoke-catalog">
       <button type="button" className="react-karaoke-catalog-toggle" aria-expanded={catalogOpen} onClick={()=>setCatalogOpen(!catalogOpen)}>
         <strong>🎤 {language==='fr'?'Karaokés populaires':'Popular karaoke picks'}</strong>
-        <small>{language==='fr'? `${sortedCatalog.length} suggestions · choisis une chanson` : `${sortedCatalog.length} suggestions · choose a song`}</small>
+        <small>{language==='fr'? `${sortedCatalog.length} vidéos · choisis une chanson` : `${sortedCatalog.length} videos · choose a song`}</small>
         <span aria-hidden="true">{catalogOpen?'⌃':'⌄'}</span>
       </button>
       {catalogOpen&&<div className="react-karaoke-catalog-body">
@@ -451,6 +451,7 @@ export default function GuestRequestForm({ event, slug, language }) {
           {catalogError && (language==='fr'?' · Versions TV approuvées temporairement indisponibles':' · TV-approved versions temporarily unavailable')}
         </p>
         <div className="react-karaoke-catalog-list" role="list">
+          {!catalogMatches.length && <p className="muted">{language==='fr'?'Aucune vidéo approuvée correspondante. Saisis une chanson ci-dessous.':'No matching approved videos. Enter a song manually below.'}</p>}
           {catalogMatches.map(row=><div key={row.id} className="react-karaoke-catalog-item" role="listitem">
             <span><strong>{row.artist}</strong><small>{row.song}</small>
               <small className={row.approved?'react-karaoke-approved':''}>
@@ -462,8 +463,8 @@ export default function GuestRequestForm({ event, slug, language }) {
           </div>)}
         </div>
       <p className="muted">{language==='fr'
-        ? 'Les suggestions ne garantissent pas la lecture TV. Le DJ choisit la version karaoké.'
-        : 'Suggested songs are not guaranteed TV videos. Your DJ selects the karaoke version.'}</p>
+        ? 'Choisis une vidéo approuvée ou saisis une chanson manuellement ci-dessous.'
+        : 'Choose an approved video or enter a song manually below.'}</p>
       </div>}
     </div>}
     {mode==='karaoke' && catalogSelected && <p className="react-karaoke-catalog-selected" role="status">
