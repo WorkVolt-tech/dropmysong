@@ -115,8 +115,8 @@ function shuffleKaraokeCatalog() {
 function renderKaraokeLibrary() {
   karaokeLibraryTitle.textContent = karaokeText('🎤 Popular karaoke picks', '🎤 Karaokés populaires');
   karaokeLibrarySubtitle.textContent = karaokeText(
-    '20 popular suggestions · choose one or search the list',
-    '20 suggestions populaires · choisis ou cherche dans la liste'
+    `${visibleKaraokeCatalog.length} popular suggestions · choose or search`,
+    `${visibleKaraokeCatalog.length} suggestions populaires · choisis ou cherche`
   );
   karaokeLibrarySearch.placeholder = karaokeText('Search songs or artists…', 'Chercher une chanson ou un artiste…');
   karaokeLibraryShuffle.textContent = karaokeText('⇄ Shuffle', '⇄ Mélanger');
