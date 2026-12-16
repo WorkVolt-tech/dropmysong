@@ -320,7 +320,7 @@ function setKaraokeTvConnection(connected, playbackState = '') {
   const fr = getLanguage() === 'fr';
   const states = {
     playing: fr ? 'TV connectée · karaoké en lecture' : 'TV connected · karaoke playing',
-    blocked: fr ? 'TV connectée · appuyez sur Lecture sur la TV' : 'TV connected · tap Start on the TV',
+    blocked: fr ? 'TV connectée · lecture automatique bloquée' : 'TV connected · browser blocked autoplay',
     fallback: fr ? 'TV connectée · vidéo YouTube bloquée' : 'TV connected · YouTube video blocked',
     starting: fr ? 'TV connectée · démarrage en cours' : 'TV connected · starting playback',
     ready: fr ? 'TV connectée · chanteur prêt' : 'TV connected · singer ready',
