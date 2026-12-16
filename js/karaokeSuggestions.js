@@ -257,6 +257,34 @@ export const karaokeSuggestions = Object.freeze([
   { artist: "P. Diddy, Usher & Loon", song: "I Need a Girl (Part One)" },
 ]);
 
+// Direct karaoke video references from YouTube and public karaoke indexes.
+// These are requestable links; only the DJ/API-approved catalog is TV-approved.
+export const linkedKaraokeVideos = Object.freeze([
+  { artist: "50 Cent", song: "Candy Shop", video_url: "https://www.youtube.com/watch?v=CfL63GN3gjI" },
+  { artist: "50 Cent", song: "In Da Club", video_url: "https://www.youtube.com/watch?v=G3vPA6D4wm4" },
+  { artist: "ABBA", song: "Dancing Queen", video_url: "https://www.youtube.com/watch?v=qjMSGIfB1j8" },
+  { artist: "Adele", song: "Someone Like You", video_url: "https://www.youtube.com/watch?v=_uORhCSX2f8" },
+  { artist: "Boyz II Men", song: "End of the Road", video_url: "https://www.youtube.com/watch?v=rjPg9JqTxkY" },
+  { artist: "Brandy & Monica", song: "The Boy Is Mine", video_url: "https://www.youtube.com/watch?v=ChviyDNZdlA" },
+  { artist: "Céline Dion", song: "Pour que tu m'aimes encore", video_url: "https://www.youtube.com/watch?v=2qyvu8m3h40" },
+  { artist: "Ed Sheeran", song: "Perfect", video_url: "https://www.youtube.com/watch?v=YqjFvjmr6IQ" },
+  { artist: "Eminem", song: "Lose Yourself", video_url: "https://www.youtube.com/watch?v=F-p2BQ4H1nA" },
+  { artist: "Indila", song: "Dernière danse", video_url: "https://www.youtube.com/watch?v=g83DvrPBFP8" },
+  { artist: "Kendrick Lamar", song: "Not Like Us", video_url: "https://www.youtube.com/watch?v=91OF2UkJHAQ" },
+  { artist: "Lady Gaga & Bradley Cooper", song: "Shallow", video_url: "https://www.youtube.com/watch?v=_nHT_k9Rswc" },
+  { artist: "Les Cowboys Fringants", song: "Les étoiles filantes", video_url: "https://www.youtube.com/watch?v=WGEj-ZS8i8U" },
+  { artist: "Michel Sardou", song: "Les lacs du Connemara", video_url: "https://www.youtube.com/watch?v=b8cEqfZTR8M" },
+  { artist: "Neil Diamond", song: "Sweet Caroline", video_url: "https://www.youtube.com/watch?v=YXaCQpchaHA" },
+  { artist: "Ne-Yo", song: "So Sick", video_url: "https://www.youtube.com/watch?v=M3Q9A7QWWFI" },
+  { artist: "Nicki Minaj", song: "Super Bass", video_url: "https://www.youtube.com/watch?v=20GjgF_3faw" },
+  { artist: "Queen", song: "Bohemian Rhapsody", video_url: "https://www.youtube.com/watch?v=96d9nUfSvkk" },
+  { artist: "Rihanna", song: "Take a Bow", video_url: "https://www.youtube.com/watch?v=emTE1ZG4PaQ" },
+  { artist: "Stromae", song: "Alors on danse", video_url: "https://www.youtube.com/watch?v=LYsQyXmvU14" },
+  { artist: "SZA", song: "Kill Bill", video_url: "https://www.youtube.com/watch?v=_eg8D_Yvzew" },
+  { artist: "SZA", song: "Snooze", video_url: "https://www.youtube.com/watch?v=MM2EQbLou30" },
+  { artist: "Usher", song: "U Got It Bad", video_url: "https://www.youtube.com/watch?v=a63mJJ1bi3I" },
+]);
+
 function songKey(row) {
   const normalize = value => String(value || '').normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -264,11 +292,14 @@ function songKey(row) {
 }
 
 /**
- * Only show approved rows to guests; the master suggestions are for import.
+ * Show linked karaoke requests plus DJ-approved overrides.
  * Guests can still manually request any title.
  */
 export function mergeKaraokeCatalog(approved = []) {
   const entries = new Map();
+  linkedKaraokeVideos.forEach((row,index) => entries.set(songKey(row), {
+    ...row, id: 'karaoke-linked-'+(index+1), approved:false,
+  }));
   (approved || []).forEach(row => {
     if (!row?.artist || !row?.song || !/^https:\/\/(www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:&|$)/i.test(row.video_url || '') && !/^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}(?:[?&]|$)/i.test(row.video_url || '')) return;
     const key = songKey(row);
