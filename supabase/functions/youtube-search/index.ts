@@ -67,6 +67,12 @@ async function youtube(path: string, params: Record<string, string>) {
   return data;
 }
 
+function availableInCanada(item: any) {
+  const region = item?.contentDetails?.regionRestriction;
+  return (!Array.isArray(region?.allowed) || region.allowed.includes('CA')) &&
+    (!Array.isArray(region?.blocked) || !region.blocked.includes('CA'));
+}
+
 async function videoDetails(ids: string[]) {
   if (!ids.length) return [];
   const data = await youtube('videos', {
@@ -85,6 +91,7 @@ async function videoDetails(ids: string[]) {
       '',
     duration: item.contentDetails?.duration || '',
     embeddable: item?.status?.embeddable === true,
+    available_in_canada: availableInCanada(item),
     privacy_status: item.status?.privacyStatus || '',
     upload_status: item.status?.uploadStatus || '',
     url: `https://www.youtube.com/watch?v=${item.id}`,
@@ -95,7 +102,8 @@ async function validatedVideoDetails(ids: string[]) {
   const items = await videoDetails(ids);
   return items.filter((item: any) =>
     item.embeddable === true &&
-    item.privacy_status === 'public'
+    item.privacy_status === 'public' &&
+    item.upload_status === 'processed' && item.available_in_canada === true
   );
 }
 
@@ -167,6 +175,7 @@ export default {
           valid: true,
           available: true,
           embeddable: video.embeddable === true,
+          karaoke_only: isKaraokeVideo(video),
           video,
         });
       }
@@ -184,6 +193,7 @@ export default {
         q: karaokeQuery,
         videoEmbeddable: 'true',
         videoSyndicated: 'true',
+        regionCode: 'CA',
         safeSearch: 'moderate',
         order: 'relevance',
       });
