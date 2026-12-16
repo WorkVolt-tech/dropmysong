@@ -132,4 +132,7 @@ h1 span { color: #00c2ff; }
 .react-karaoke-catalog-item span {flex:1;min-width:0;}
 .react-karaoke-catalog-item strong,.react-karaoke-catalog-item small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;}
 .react-karaoke-catalog-item small {color:#b1bed1;font-size:12px;}
+.react-karaoke-catalog-item small.react-karaoke-approved { color:#77f0bd; }
+.react-karaoke-catalog-selected small {display:block;color:#acdbca;font-size:11px;}
+
 .react-karaoke-catalog-selected {background:#16372c;border:1px solid #3a9b76;border-radius:11px;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
