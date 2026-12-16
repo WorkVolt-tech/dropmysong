@@ -1,7 +1,7 @@
-const CACHE = 'dropmysong-v58-combined-50-karaoke';
+const CACHE = 'dropmysong-v59-linked-karaoke-catalog';
 const STATIC_ASSETS = [
   './', './index.html', './launch.html', './app.html', './dj.html', './host.html', './karaoke.html', './manifest.webmanifest', './css/styles.css',
-  './js/common.js', './js/i18n.js', './js/config.js', './js/supabaseClient.js', './js/linkPreview.js', './js/request.js', './js/dashboard.js', './js/host.js', './js/karaoke-player.js', './js/register-sw.js', './js/install-app.js',
+  './js/common.js', './js/i18n.js', './js/config.js', './js/supabaseClient.js', './js/linkPreview.js', './js/karaokeSuggestions.js', './js/request.js', './js/dashboard.js', './js/host.js', './js/karaoke-player.js', './js/register-sw.js', './js/install-app.js',
   './assets/drop-my-song-logo.png', './assets/icon-192.png', './assets/icon-512.png'
 ];
 
