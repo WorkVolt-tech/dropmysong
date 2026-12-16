@@ -283,6 +283,16 @@ export const linkedKaraokeVideos = Object.freeze([
   { artist: "SZA", song: "Kill Bill", video_url: "https://www.youtube.com/watch?v=_eg8D_Yvzew" },
   { artist: "SZA", song: "Snooze", video_url: "https://www.youtube.com/watch?v=MM2EQbLou30" },
   { artist: "Usher", song: "U Got It Bad", video_url: "https://www.youtube.com/watch?v=a63mJJ1bi3I" },
+  { artist: "Backstreet Boys", song: "I Want It That Way", video_url: "https://www.youtube.com/watch?v=NxilU56kPu0" },
+  { artist: "Brian McKnight", song: "Back at One", video_url: "https://www.youtube.com/watch?v=YyzruIR8nqc" },
+  { artist: "Céline Dion & Jean-Jacques Goldman", song: "J'irai où tu iras", video_url: "https://www.youtube.com/watch?v=6x6CsQMmwFE" },
+  { artist: "Keyshia Cole", song: "Love", video_url: "https://www.youtube.com/watch?v=L5t-8YP4U0A" },
+  { artist: "Mario", song: "Let Me Love You", video_url: "https://www.youtube.com/watch?v=xEwPVphGS70" },
+  { artist: "Nelly & Kelly Rowland", song: "Dilemma", video_url: "https://www.youtube.com/watch?v=krNcHg2v_cE" },
+  { artist: "SWV", song: "Weak", video_url: "https://www.youtube.com/watch?v=w3pOQwvxD6w" },
+  { artist: "Tevin Campbell", song: "Can We Talk", video_url: "https://www.youtube.com/watch?v=hf-pX7UNzqY" },
+  { artist: "TLC", song: "No Scrubs", video_url: "https://www.youtube.com/watch?v=CUFIRtDz-Oo" },
+  { artist: "Usher, Lil Jon & Ludacris", song: "Yeah!", video_url: "https://www.youtube.com/watch?v=5yL83iyKW7c" },
 ]);
 
 function songKey(row) {
