@@ -113,16 +113,16 @@ function refreshKaraokeCatalogOrder() {
 function renderKaraokeLibrary() {
   karaokeLibraryTitle.textContent = karaokeText('🎤 Popular karaoke picks', '🎤 Karaokés populaires');
   karaokeLibrarySubtitle.textContent = karaokeText(
-    `${visibleKaraokeCatalog.length} popular suggestions · choose or search`,
-    `${visibleKaraokeCatalog.length} suggestions populaires · choisis ou cherche`
+    `${visibleKaraokeCatalog.length} karaoke videos · choose or search`,
+    `${visibleKaraokeCatalog.length} vidéos karaoké · choisis ou cherche`
   );
   karaokeLibrarySearch.placeholder = karaokeText('Search songs or artists…', 'Chercher une chanson ou un artiste…');
   karaokeLibraryShuffle.textContent = karaokeText('Clear search', 'Effacer la recherche');
   karaokeLibraryClear.textContent = karaokeText('Change', 'Changer');
   const footnote = karaokeLibraryPanel.querySelector('.karaoke-library-footnote');
   footnote.textContent = karaokeText(
-    'Suggested songs are requests, not guaranteed TV videos. ✓ TV-approved means the DJ selected an embeddable version; Fire TV playback still depends on YouTube.',
-    'Les suggestions ne garantissent pas une vidéo TV. ✓ Approuvée TV indique une version intégrable choisie par le DJ; la lecture dépend toujours de YouTube.'
+    'Choose an approved video or enter any artist and song manually below. Playback still depends on YouTube.',
+    'Choisis une vidéo approuvée ou saisis un artiste et une chanson manuellement ci-dessous. La lecture dépend toujours de YouTube.'
   );
 
   const query = karaokeLibrarySearch.value.trim().toLocaleLowerCase();
@@ -143,7 +143,7 @@ function renderKaraokeLibrary() {
       ' · Liste des versions approuvées temporairement indisponible'
     );
   }
-  karaokeLibraryList.innerHTML = visible.map(row => `
+  karaokeLibraryList.innerHTML = visible.length ? visible.map(row => `
     <article class="karaoke-library-song" role="listitem">
       <span class="karaoke-library-song-icon" aria-hidden="true">🎤</span>
       <span class="karaoke-library-song-text">
@@ -158,7 +158,7 @@ function renderKaraokeLibrary() {
         ${karaokeText('Choose', 'Choisir')}
       </button>
     </article>
-  `).join('');
+  `).join('') : `<p class="muted">${karaokeText('No matching approved videos. Enter a song manually below.', 'Aucune vidéo approuvée correspondante. Saisis une chanson manuellement ci-dessous.')}</p>`;
 }
 
 async function loadKaraokeCatalog() {
