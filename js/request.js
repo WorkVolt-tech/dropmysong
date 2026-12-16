@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js';
+import { mergeKaraokeCatalog } from './karaokeSuggestions.js';
 import { escapeHtml, getOrCreateGuestToken, isHttpUrl } from './common.js';
 import { applyTranslations, getLanguage, initI18n, t } from './i18n.js';
 import { getLinkPreview, renderLinkPreviewInto } from './linkPreview.js';
@@ -73,25 +74,36 @@ const karaokeLibrarySelected = document.querySelector('#karaokeLibrarySelected')
 const karaokeLibrarySelectedText = document.querySelector('#karaokeLibrarySelectedText');
 const karaokeLibraryClear = document.querySelector('#karaokeLibraryClear');
 let approvedKaraokeCatalog = [];
-let shuffledKaraokeCatalog = [];
+let visibleKaraokeCatalog = mergeKaraokeCatalog();
+let shuffledKaraokeCatalog = [...visibleKaraokeCatalog];
 let selectedKaraokeCatalog = null;
-let karaokeCatalogLoaded = false;
 let karaokeCatalogLoadedAt = 0;
 let karaokeCatalogError = '';
 const karaokeText = (en, fr) => getLanguage() === 'fr' ? fr : en;
 
 function clearKaraokeLibrarySelection(removeLink = false) {
-  if (removeLink && selectedKaraokeCatalog && songUrlInput.value.trim() === selectedKaraokeCatalog.video_url) {
+  if (removeLink && selectedKaraokeCatalog &&
+      songUrlInput.value.trim() === (selectedKaraokeCatalog.video_url || '')) {
     songUrlInput.value = '';
-    songUrlInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
   selectedKaraokeCatalog = null;
   karaokeLibrarySelected.classList.add('hidden');
   songUrlLabel.classList.remove('hidden');
 }
 
+function labelSelectedSong() {
+  if (!selectedKaraokeCatalog) return;
+  const row = selectedKaraokeCatalog;
+  karaokeLibrarySelectedText.textContent = row.approved
+    ? karaokeText(`✓ TV-approved version: ${row.song} — ${row.artist}`,
+        `✓ Version TV approuvée : ${row.song} — ${row.artist}`)
+    : karaokeText(`✓ Suggested song: ${row.song} — ${row.artist} (DJ chooses video)`,
+        `✓ Chanson suggérée : ${row.song} — ${row.artist} (vidéo choisie par le DJ)`);
+}
+
 function shuffleKaraokeCatalog() {
-  shuffledKaraokeCatalog = [...approvedKaraokeCatalog];
+  visibleKaraokeCatalog = mergeKaraokeCatalog(approvedKaraokeCatalog);
+  shuffledKaraokeCatalog = [...visibleKaraokeCatalog];
   for (let i = shuffledKaraokeCatalog.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledKaraokeCatalog[i], shuffledKaraokeCatalog[j]] =
@@ -101,47 +113,48 @@ function shuffleKaraokeCatalog() {
 }
 
 function renderKaraokeLibrary() {
-  karaokeLibraryTitle.textContent = karaokeText('Browse Karaoke TV songs', 'Chansons Karaoké TV');
+  karaokeLibraryTitle.textContent = karaokeText('🎤 Popular karaoke picks', '🎤 Karaokés populaires');
   karaokeLibrarySubtitle.textContent = karaokeText(
-    'Choose a DJ-approved version or request your own',
-    'Choisis une version approuvée par le DJ ou propose la tienne'
+    '20 popular suggestions · choose one or search the list',
+    '20 suggestions populaires · choisis ou cherche dans la liste'
   );
-  karaokeLibrarySearch.placeholder = karaokeText('Search songs or artists…', 'Chercher un titre ou un artiste…');
+  karaokeLibrarySearch.placeholder = karaokeText('Search songs or artists…', 'Chercher une chanson ou un artiste…');
   karaokeLibraryShuffle.textContent = karaokeText('⇄ Shuffle', '⇄ Mélanger');
   karaokeLibraryClear.textContent = karaokeText('Change', 'Changer');
   const footnote = karaokeLibraryPanel.querySelector('.karaoke-library-footnote');
   footnote.textContent = karaokeText(
-    'Versions selected by your DJ for Karaoke TV. Playback still depends on YouTube availability.',
-    'Versions choisies par ton DJ pour Karaoké TV. La lecture dépend de la disponibilité sur YouTube.'
+    'Suggested songs are requests, not guaranteed TV videos. ✓ TV-approved means the DJ selected an embeddable version; Fire TV playback still depends on YouTube.',
+    'Les suggestions ne garantissent pas une vidéo TV. ✓ Approuvée TV indique une version intégrable choisie par le DJ; la lecture dépend toujours de YouTube.'
   );
 
-  if (!karaokeCatalogLoaded) {
-    karaokeLibraryCount.textContent = karaokeText('Loading song list…', 'Chargement de la liste…');
-    karaokeLibraryList.replaceChildren();
-    return;
-  }
-  if (karaokeCatalogError) {
-    karaokeLibraryCount.textContent = karaokeText('Song list temporarily unavailable.', 'Liste temporairement indisponible.');
-    karaokeLibraryList.replaceChildren();
-    return;
-  }
   const query = karaokeLibrarySearch.value.trim().toLocaleLowerCase();
   const filtered = shuffledKaraokeCatalog.filter(row =>
     !query || `${row.artist} ${row.song}`.toLocaleLowerCase().includes(query)
   );
-  const visible = filtered.slice(0, query ? 40 : 12);
-  karaokeLibraryCount.textContent = !approvedKaraokeCatalog.length
-    ? karaokeText('No approved songs yet. You can still request your own karaoke song.',
-      'Aucune chanson approuvée pour le moment. Tu peux quand même demander ton karaoké.')
-    : query ? karaokeText(`${filtered.length} matching songs`, `${filtered.length} chansons trouvées`)
-      : karaokeText(`Showing ${visible.length} of ${approvedKaraokeCatalog.length} approved songs`,
-        `${visible.length} chansons sur ${approvedKaraokeCatalog.length} approuvées`);
+  const visible = filtered.slice(0, 50);
+  const approvedCount = visibleKaraokeCatalog.filter(row => row.approved).length;
+  karaokeLibraryCount.textContent = query
+    ? karaokeText(`${filtered.length} matching songs`, `${filtered.length} chansons trouvées`)
+    : karaokeText(
+        `${visibleKaraokeCatalog.length} songs to choose from · ${approvedCount} TV-approved`,
+        `${visibleKaraokeCatalog.length} chansons au choix · ${approvedCount} approuvées TV`
+      );
+  if (karaokeCatalogError) {
+    karaokeLibraryCount.textContent += karaokeText(
+      ' · TV-approved list temporarily unavailable',
+      ' · Liste des versions approuvées temporairement indisponible'
+    );
+  }
   karaokeLibraryList.innerHTML = visible.map(row => `
     <article class="karaoke-library-song" role="listitem">
       <span class="karaoke-library-song-icon" aria-hidden="true">🎤</span>
       <span class="karaoke-library-song-text">
         <strong>${escapeHtml(row.song)}</strong>
         <small>${escapeHtml(row.artist)}</small>
+        <small class="karaoke-library-status ${row.approved ? 'approved' : ''}">
+          ${row.approved ? karaokeText('✓ TV-approved version', '✓ Version approuvée TV')
+            : karaokeText('Suggested song · DJ selects video', 'Chanson suggérée · vidéo choisie par le DJ')}
+        </small>
       </span>
       <button type="button" data-karaoke-library-pick="${escapeHtml(row.id)}">
         ${karaokeText('Choose', 'Choisir')}
@@ -152,17 +165,19 @@ function renderKaraokeLibrary() {
 
 async function loadKaraokeCatalog() {
   if (!publicEvent?.id || publicEvent.karaoke_enabled === false || embeddedForHost) return;
-  karaokeCatalogLoaded = false;
-  karaokeCatalogError = '';
-  renderKaraokeLibrary();
   const eventId = publicEvent.id;
-  const { data, error } = await supabase.rpc('list_dropmysong_karaoke_catalog', {
-    p_event_id: eventId,
-  });
+  try {
+    const { data, error } = await supabase.rpc('list_dropmysong_karaoke_catalog', {
+      p_event_id: eventId,
+    });
+    if (publicEvent?.id !== eventId) return;
+    karaokeCatalogError = error?.message || '';
+    approvedKaraokeCatalog = error ? [] : (data || []);
+  } catch (error) {
+    karaokeCatalogError = error?.message || 'Catalog offline';
+    approvedKaraokeCatalog = [];
+  }
   if (publicEvent?.id !== eventId) return;
-  karaokeCatalogError = error?.message || '';
-  approvedKaraokeCatalog = error ? [] : (data || []);
-  karaokeCatalogLoaded = true;
   karaokeCatalogLoadedAt = Date.now();
   shuffleKaraokeCatalog();
 }
@@ -174,10 +189,8 @@ karaokeLibraryToggle.addEventListener('click', () => {
   karaokeLibraryPanel.classList.toggle('open', expand);
   if (expand) {
     renderKaraokeLibrary();
-    // DJ approvals added during a show should appear without a full guest-page reload.
-    if (!karaokeCatalogLoaded || Date.now() - karaokeCatalogLoadedAt > 30000) {
-      void loadKaraokeCatalog();
-    }
+    // New DJ-approved versions are picked up when guests reopen the list.
+    if (Date.now() - karaokeCatalogLoadedAt > 30000) void loadKaraokeCatalog();
   }
 });
 karaokeLibrarySearch.addEventListener('input', renderKaraokeLibrary);
@@ -188,27 +201,23 @@ karaokeLibraryShuffle.addEventListener('click', () => {
 karaokeLibraryList.addEventListener('click', event => {
   const button = event.target.closest('[data-karaoke-library-pick]');
   if (!button) return;
-  const row = approvedKaraokeCatalog.find(item => item.id === button.dataset.karaokeLibraryPick);
+  const row = visibleKaraokeCatalog.find(item => item.id === button.dataset.karaokeLibraryPick);
   if (!row || !publicEvent || publicEvent.karaoke_enabled === false) return;
   setRequestType('karaoke');
   selectedKaraokeCatalog = row;
   artistInput.value = row.artist;
   songInput.value = row.song;
-  songUrlInput.value = row.video_url;
-  // The approved video is attached invisibly; guests only need to enter
-  // their name, not interact with a long YouTube URL on a phone.
-  songUrlLabel.classList.add('hidden');
+  songUrlInput.value = row.video_url || '';
+  songUrlLabel.classList.toggle('hidden', Boolean(row.video_url));
   songLinkPreview.replaceChildren();
   songLinkPreview.classList.add('hidden');
-  karaokeLibrarySelectedText.textContent = karaokeText(
-    `✓ Selected: ${row.song} — ${row.artist}`,
-    `✓ Choisie : ${row.song} — ${row.artist}`
-  );
+  labelSelectedSong();
   karaokeLibrarySelected.classList.remove('hidden');
   karaokeLibraryContent.classList.add('hidden');
   karaokeLibraryPanel.classList.remove('open');
   karaokeLibraryToggle.setAttribute('aria-expanded', 'false');
   form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  requesterName.focus({ preventScroll: true });
 });
 karaokeLibraryClear.addEventListener('click', () => {
   clearKaraokeLibrarySelection(true);
@@ -218,11 +227,10 @@ karaokeLibraryClear.addEventListener('click', () => {
   if (!selectedKaraokeCatalog) return;
   if (artistInput.value.trim() !== selectedKaraokeCatalog.artist ||
       songInput.value.trim() !== selectedKaraokeCatalog.song ||
-      songUrlInput.value.trim() !== selectedKaraokeCatalog.video_url) {
+      songUrlInput.value.trim() !== (selectedKaraokeCatalog.video_url || '')) {
     clearKaraokeLibrarySelection(input !== songUrlInput);
   }
 }));
-
 
 let requestType = params.get('type') === 'karaoke' ? 'karaoke' : 'song';
 let publicEvent = null;
@@ -815,13 +823,11 @@ function setRequestType(type, updateUrl = true) {
 
   const karaoke = requestType === 'karaoke';
   if (!karaoke && selectedKaraokeCatalog) clearKaraokeLibrarySelection(true);
-  karaokeLibraryPanel.classList.toggle('hidden', !karaoke || embeddedForHost);
+  // QR scans land on the generic guest URL. Keep karaoke picks visible even
+  // while the guest is in Song mode, so they can choose Karaoke directly.
+  karaokeLibraryPanel.classList.toggle('hidden', embeddedForHost || !publicEvent ||
+    publicEvent.karaoke_enabled === false);
   karaokeLibrarySelected.classList.toggle('hidden', !karaoke || !selectedKaraokeCatalog);
-  if (!karaoke) {
-    karaokeLibraryContent.classList.add('hidden');
-    karaokeLibraryToggle.setAttribute('aria-expanded', 'false');
-    karaokeLibraryPanel.classList.remove('open');
-  }
   heroEyebrow.textContent = t(karaoke ? 'guest.eyebrow.karaoke' : 'guest.eyebrow.song');
   heroTitle.textContent = t(karaoke ? 'guest.title.karaoke' : 'guest.title.song');
   heroSubtitle.textContent = t(karaoke ? 'guest.subtitle.karaoke' : 'guest.subtitle.song');
@@ -858,7 +864,7 @@ function syncAvailability() {
     return;
   }
   const karaokeAllowed = publicEvent.karaoke_enabled !== false;
-  karaokeLibraryPanel.classList.toggle('hidden', !karaokeAllowed || requestType !== 'karaoke' || embeddedForHost);
+  karaokeLibraryPanel.classList.toggle('hidden', !karaokeAllowed || embeddedForHost);
   // Song-only events get a single clean request form, not an unusable karaoke tab.
   document.querySelector('.request-mode-switch')?.classList.toggle('hidden', !karaokeAllowed);
   if (!karaokeAllowed && requestType === 'karaoke') {
@@ -987,7 +993,14 @@ async function loadEvent() {
   renderEventBanner();
   syncAvailability();
   watchEventSettings();
-  if (publicEvent.karaoke_enabled !== false) void loadKaraokeCatalog();
+  if (publicEvent.karaoke_enabled !== false && !embeddedForHost) {
+    // Always show the 20 curated picks immediately on the QR-scanned guest page.
+    shuffleKaraokeCatalog();
+    karaokeLibraryContent.classList.remove('hidden');
+    karaokeLibraryPanel.classList.add('open');
+    karaokeLibraryToggle.setAttribute('aria-expanded', 'true');
+    void loadKaraokeCatalog(); // Overlay DJ-approved videos without blocking suggestions.
+  }
   await loadRecentPlayed();
   startRecentPlayedPolling();
   restoreLastRequest();
@@ -1555,12 +1568,7 @@ window.addEventListener('dropmysong:languagechange', () => {
   applyTranslations();
   setRequestType(requestType, false);
   renderKaraokeLibrary();
-  if (selectedKaraokeCatalog) {
-    karaokeLibrarySelectedText.textContent = karaokeText(
-      `✓ Selected: ${selectedKaraokeCatalog.song} — ${selectedKaraokeCatalog.artist}`,
-      `✓ Choisie : ${selectedKaraokeCatalog.song} — ${selectedKaraokeCatalog.artist}`
-    );
-  }
+  if (selectedKaraokeCatalog) labelSelectedSong();
   renderEventBanner();
   renderTipOptions();
   syncPaymentUi();
