@@ -134,6 +134,8 @@ let karaokeTvLastSeen = 0;
 let karaokeTvConnectionTimer = null;
 let karaokeControlRetryTimer = null;
 let pendingRemoteControl = null;
+let persistedControlQueue = Promise.resolve();
+let lastControlSentAt = 0;
 let currentTab = 'queue';
 let modalEvent = null;
 let noticeTimer = null;
@@ -1294,8 +1296,19 @@ function sendKaraokeControl(action, requestId = null) {
     action,
     event_id: activeEvent.id,
     request_id: row.id,
-    sent_at: Date.now(),
+    sent_at: lastControlSentAt = Math.max(Date.now(), lastControlSentAt + 1),
   };
+
+  // Save the latest command for TVs that miss the realtime broadcast.
+  // The existing events owner policy protects this write.
+  const ownerId = session?.user?.id;
+  if (ownerId) {
+    persistedControlQueue = persistedControlQueue.catch(() => {}).then(async () => {
+      const {data,error} = await supabase.from('events').update({karaoke_control:message})
+        .eq('id',message.event_id).eq('owner_id',ownerId).select('id').maybeSingle();
+      if (error || !data) console.warn('Could not persist karaoke command',error?.message || 'Event not accessible');
+    });
+  }
 
   try { karaokeControlChannel?.postMessage(message); } catch {}
   try {
