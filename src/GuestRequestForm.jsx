@@ -451,25 +451,25 @@ export default function GuestRequestForm({ event, slug, language }) {
           {catalogError && (language==='fr'?' · Versions TV approuvées temporairement indisponibles':' · TV-approved versions temporarily unavailable')}
         </p>
         <div className="react-karaoke-catalog-list" role="list">
-          {!catalogMatches.length && <p className="muted">{language==='fr'?'Aucune vidéo approuvée correspondante. Saisis une chanson ci-dessous.':'No matching approved videos. Enter a song manually below.'}</p>}
+          {!catalogMatches.length && <p className="muted">{language==='fr'?'Aucune vidéo karaoké correspondante. Saisis une chanson ci-dessous.':'No matching karaoke videos. Enter a song manually below.'}</p>}
           {catalogMatches.map(row=><div key={row.id} className="react-karaoke-catalog-item" role="listitem">
             <span><strong>{row.artist}</strong><small>{row.song}</small>
               <small className={row.approved?'react-karaoke-approved':''}>
                 {row.approved?(language==='fr'?'✓ Version approuvée TV':'✓ TV-approved version'):
-                  (language==='fr'?'Suggestion · vidéo choisie par le DJ':'Suggested · DJ selects video')}
+                  (language==='fr'?'Vidéo karaoké liée · lecture TV à vérifier':'Karaoke video linked · TV not yet verified')}
               </small>
             </span>
             <button type="button" onClick={()=>chooseCatalogSong(row)}>{language==='fr'?'Choisir':'Choose'}</button>
           </div>)}
         </div>
       <p className="muted">{language==='fr'
-        ? 'Choisis une vidéo approuvée ou saisis une chanson manuellement ci-dessous.'
-        : 'Choose an approved video or enter a song manually below.'}</p>
+        ? 'Choisis une vidéo karaoké ou saisis une chanson manuellement ci-dessous.'
+        : 'Choose a karaoke video or enter a song manually below.'}</p>
       </div>}
     </div>}
     {mode==='karaoke' && catalogSelected && <p className="react-karaoke-catalog-selected" role="status">
       ✓ {catalogSelected.song} — {catalogSelected.artist}
-      {!catalogSelected.approved && <small>{language==='fr'?' · Vidéo à choisir par le DJ':' · DJ selects video'}</small>}
+      {!catalogSelected.approved && <small>{language==='fr'?' · Lecture TV à vérifier':' · TV playback not yet verified'}</small>}
       <button type="button" onClick={()=>{setCatalogSelected(null);setFields(old=>({...old,url:old.url===(catalogSelected.video_url || '')?'':old.url}));setCatalogOpen(true);}}>
         {language==='fr'?'Changer':'Change'}
       </button>
