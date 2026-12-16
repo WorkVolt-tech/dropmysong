@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { getOrCreateGuestToken, isHttpUrl } from '../js/common.js';
 import { getLinkPreview } from '../js/linkPreview.js';
+import { mergeKaraokeCatalog } from '../js/karaokeSuggestions.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, ETRANSFER_EMAIL } from '../js/config.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -37,8 +38,8 @@ export default function GuestRequestForm({ event, slug, language }) {
   const [readyMessage,setReadyMessage] = useState('');
   const [onMyWay,setOnMyWay] = useState(false);
   const [approvedCatalog,setApprovedCatalog] = useState([]);
-  const [shuffledCatalog,setShuffledCatalog] = useState([]);
-  const [catalogOpen,setCatalogOpen] = useState(false);
+  const [shuffledCatalog,setShuffledCatalog] = useState(() => shuffleCatalog(mergeKaraokeCatalog()));
+  const [catalogOpen,setCatalogOpen] = useState(true);
   const [catalogSearch,setCatalogSearch] = useState('');
   const [catalogSelected,setCatalogSelected] = useState(null);
   const [catalogError,setCatalogError] = useState('');
@@ -57,7 +58,7 @@ export default function GuestRequestForm({ event, slug, language }) {
         setCatalogError(error?.message||'');
         const rows=error?[]:(data||[]);
         setApprovedCatalog(rows);
-        setShuffledCatalog(shuffleCatalog(rows));
+        setShuffledCatalog(shuffleCatalog(mergeKaraokeCatalog(rows)));
       });
     return ()=>{active=false;};
   },[event.id]);
@@ -240,24 +241,24 @@ export default function GuestRequestForm({ event, slug, language }) {
     setFields(old=>({
       ...old,[key]:value,
       ...(catalogSelected && key!=='url' && ['artist','song'].includes(key) &&
-        value!==catalogSelected[key] && old.url===catalogSelected.video_url ? {url:''} : {}),
+        value!==catalogSelected[key] && old.url===(catalogSelected.video_url || '') ? {url:''} : {}),
     }));
     if (catalogSelected && ['artist','song','url'].includes(key) &&
-      value!==catalogSelected[key==='url'?'video_url':key]) setCatalogSelected(null);
+      value!==(catalogSelected[key==='url'?'video_url':key] || '')) setCatalogSelected(null);
   };
   const catalogMatches=shuffledCatalog.filter(row=>{
     const q=catalogSearch.trim().toLocaleLowerCase();
     return !q || `${row.artist} ${row.song}`.toLocaleLowerCase().includes(q);
-  }).slice(0,catalogSearch.trim()?40:12);
+  }).slice(0,50);
   function chooseCatalogSong(row){
     setMode('karaoke');
-    setFields(old=>({...old,artist:row.artist,song:row.song,url:row.video_url}));
+    setFields(old=>({...old,artist:row.artist,song:row.song,url:row.video_url || ''}));
     setCatalogSelected(row);
     setCatalogOpen(false);
   }
   function switchRequestMode(type) {
     if(type==='song' && catalogSelected) {
-      setFields(old=>({...old,url:old.url===catalogSelected.video_url?'':old.url}));
+      setFields(old=>({...old,url:old.url===(catalogSelected.video_url || '')?'':old.url}));
       setCatalogSelected(null);
       setCatalogOpen(false);
     }
@@ -434,10 +435,10 @@ export default function GuestRequestForm({ event, slug, language }) {
       <button type="button" className={mode==='song'?'active':''} onClick={()=>switchRequestMode('song')}>{t.songRequest}</button>
       {options?.karaoke_enabled !== false && <button type="button" className={mode==='karaoke'?'active':''} onClick={()=>switchRequestMode('karaoke')}>{t.karaoke}</button>}
     </div>
-    {mode==='karaoke' && options?.karaoke_enabled!==false && <div className="react-karaoke-catalog">
+    {options?.karaoke_enabled!==false && <div className="react-karaoke-catalog">
       <button type="button" className="react-karaoke-catalog-toggle" aria-expanded={catalogOpen} onClick={()=>setCatalogOpen(!catalogOpen)}>
-        <strong>📚 {language==='fr'?'Chansons Karaoké TV':'Browse Karaoke TV songs'}</strong>
-        <small>{language==='fr'?'Versions approuvées par ton DJ':'DJ-approved karaoke versions'}</small>
+        <strong>🎤 {language==='fr'?'Karaokés populaires':'Popular karaoke picks'}</strong>
+        <small>{language==='fr'?'20 suggestions · choisis une chanson':'20 suggestions · choose a song'}</small>
         <span aria-hidden="true">{catalogOpen?'⌃':'⌄'}</span>
       </button>
       {catalogOpen&&<div className="react-karaoke-catalog-body">
@@ -445,24 +446,35 @@ export default function GuestRequestForm({ event, slug, language }) {
           <input type="search" maxLength={120} value={catalogSearch} onChange={e=>setCatalogSearch(e.target.value)}
             aria-label={language==='fr'?'Recherche de chansons':'Search karaoke songs'}
             placeholder={language==='fr'?'Artiste ou chanson…':'Song or artist…'}/>
-          <button type="button" onClick={()=>{setShuffledCatalog(shuffleCatalog(approvedCatalog));setCatalogSearch('');}}>
+          <button type="button" onClick={()=>{setShuffledCatalog(shuffleCatalog(mergeKaraokeCatalog(approvedCatalog)));setCatalogSearch('');}}>
             {language==='fr'?'Mélanger':'Shuffle'}
           </button>
         </div>
-        <p className="muted">{catalogError? (language==='fr'?'Liste indisponible':'Song list unavailable'):
-          approvedCatalog.length? (language==='fr'?`${approvedCatalog.length} chansons approuvées`:`${approvedCatalog.length} approved songs`):
-          (language==='fr'?'Pas encore de chansons approuvées. Tu peux demander une autre chanson.':'No approved songs yet. You can still request any song.')}</p>
+        <p className="muted">{language==='fr'
+          ? `${shuffledCatalog.length} chansons au choix · ${shuffledCatalog.filter(row=>row.approved).length} versions approuvées TV`
+          : `${shuffledCatalog.length} songs to choose from · ${shuffledCatalog.filter(row=>row.approved).length} TV-approved`}
+          {catalogError && (language==='fr'?' · Versions TV approuvées temporairement indisponibles':' · TV-approved versions temporarily unavailable')}
+        </p>
         <div className="react-karaoke-catalog-list" role="list">
           {catalogMatches.map(row=><div key={row.id} className="react-karaoke-catalog-item" role="listitem">
-            <span><strong>{row.song}</strong><small>{row.artist}</small></span>
+            <span><strong>{row.song}</strong><small>{row.artist}</small>
+              <small className={row.approved?'react-karaoke-approved':''}>
+                {row.approved?(language==='fr'?'✓ Version approuvée TV':'✓ TV-approved version'):
+                  (language==='fr'?'Suggestion · vidéo choisie par le DJ':'Suggested · DJ selects video')}
+              </small>
+            </span>
             <button type="button" onClick={()=>chooseCatalogSong(row)}>{language==='fr'?'Choisir':'Choose'}</button>
           </div>)}
         </div>
+      <p className="muted">{language==='fr'
+        ? 'Les suggestions ne garantissent pas la lecture TV. Le DJ choisit la version karaoké.'
+        : 'Suggested songs are not guaranteed TV videos. Your DJ selects the karaoke version.'}</p>
       </div>}
     </div>}
     {mode==='karaoke' && catalogSelected && <p className="react-karaoke-catalog-selected" role="status">
       ✓ {catalogSelected.song} — {catalogSelected.artist}
-      <button type="button" onClick={()=>{setCatalogSelected(null);setFields(old=>({...old,url:old.url===catalogSelected.video_url?'':old.url}));setCatalogOpen(true);}}>
+      {!catalogSelected.approved && <small>{language==='fr'?' · Vidéo à choisir par le DJ':' · DJ selects video'}</small>}
+      <button type="button" onClick={()=>{setCatalogSelected(null);setFields(old=>({...old,url:old.url===(catalogSelected.video_url || '')?'':old.url}));setCatalogOpen(true);}}>
         {language==='fr'?'Changer':'Change'}
       </button>
     </p>}
@@ -470,9 +482,9 @@ export default function GuestRequestForm({ event, slug, language }) {
     <form onSubmit={submit}>
       <label>{t.artist}<input required={!fields.url.trim()} maxLength={120} value={fields.artist} onChange={e=>change('artist',e.target.value)}/></label>
       <label>{t.song}<input required={!fields.url.trim()} maxLength={160} value={fields.song} onChange={e=>change('song',e.target.value)}/></label>
-      {!catalogSelected && <label>{t.url}<input type="url" maxLength={2000} placeholder="https://www.youtube.com/watch?v=…" value={fields.url} onChange={e=>change('url',e.target.value)}/></label>}
+      {(!catalogSelected || !catalogSelected.video_url) && <label>{t.url}<input type="url" maxLength={2000} placeholder="https://www.youtube.com/watch?v=…" value={fields.url} onChange={e=>change('url',e.target.value)}/></label>}
       {previewBusy&&<p role="status" className="muted">{language==='fr'?'Recherche de la chanson…':'Looking up song information…'}</p>}
-      {!catalogSelected&&preview&&fields.url.trim()===preview.url&&<div className="react-link-preview">
+      {(!catalogSelected || !catalogSelected.video_url)&&preview&&fields.url.trim()===preview.url&&<div className="react-link-preview">
         {preview.imageUrl&&<img src={preview.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/>}
         <div><strong>{preview.trackTitle||preview.title}</strong><p>{preview.artistName||preview.providerName}</p><small>{preview.providerName}</small></div>
       </div>}
