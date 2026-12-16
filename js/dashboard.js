@@ -132,6 +132,8 @@ let karaokeRemoteChannel = null;
 let karaokeRemoteReady = false;
 let karaokeTvLastSeen = 0;
 let karaokeTvConnectionTimer = null;
+let karaokeControlRetryTimer = null;
+let pendingRemoteControl = null;
 let currentTab = 'queue';
 let modalEvent = null;
 let noticeTimer = null;
@@ -328,11 +330,19 @@ function setKaraokeTvConnection(connected, playbackState = '') {
 }
 
 function markKaraokeTvSeen(status = {}) {
+  if (pendingRemoteControl && status.control_ack?.request_id === pendingRemoteControl.request_id &&
+      status.control_ack?.sent_at === pendingRemoteControl.sent_at &&
+      status.control_ack?.action === pendingRemoteControl.action) {
+    clearInterval(karaokeControlRetryTimer);
+    pendingRemoteControl = null;
+  }
   karaokeTvLastSeen = Date.now();
   setKaraokeTvConnection(true, status.playback_state || '');
 }
 
 function subscribeKaraokeRemoteControl() {
+  clearInterval(karaokeControlRetryTimer);
+  pendingRemoteControl = null;
   if (karaokeRemoteChannel) supabase.removeChannel(karaokeRemoteChannel);
   karaokeRemoteChannel = null;
   karaokeRemoteReady = false;
@@ -367,6 +377,8 @@ function subscribeKaraokeRemoteControl() {
 }
 
 function teardownRealtime() {
+  clearInterval(karaokeControlRetryTimer);
+  pendingRemoteControl = null;
   if (requestBadgeRefreshTimer) clearInterval(requestBadgeRefreshTimer);
   requestBadgeRefreshTimer = null;
   if (realtimeChannel) supabase.removeChannel(realtimeChannel);
@@ -1291,13 +1303,21 @@ function sendKaraokeControl(action, requestId = null) {
     localStorage.removeItem('dropmysong-karaoke-control');
   } catch {}
 
-  if (karaokeRemoteReady && karaokeRemoteChannel) {
-    karaokeRemoteChannel.send({
-      type: 'broadcast',
-      event: 'karaoke-control',
-      payload: message,
-    }).catch(error => console.warn('Drop My Song remote karaoke control failed:', error));
+  clearInterval(karaokeControlRetryTimer);
+  pendingRemoteControl = message;
+  function transmitRemoteControl() {
+    if (pendingRemoteControl !== message || activeEvent?.id !== message.event_id || Date.now() - message.sent_at > 12000) {
+      clearInterval(karaokeControlRetryTimer);
+      if (pendingRemoteControl === message) pendingRemoteControl = null;
+      return;
+    }
+    if (karaokeRemoteReady && karaokeRemoteChannel) {
+      karaokeRemoteChannel.send({ type: 'broadcast', event: 'karaoke-control', payload: message })
+        .catch(error => console.warn('Drop My Song remote karaoke control failed:', error));
+    }
   }
+  karaokeControlRetryTimer = setInterval(transmitRemoteControl, 1800);
+  transmitRemoteControl();
 
   const noticeKey = {
     play: 'dashboard.karaokeStarted',
