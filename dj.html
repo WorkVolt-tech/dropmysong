@@ -209,13 +209,18 @@
                   <h2>Approved songs <span id="karaokeCatalogCount" class="karaoke-catalog-count">0</span></h2>
                 </div>
               </div>
-              <p class="muted">Guests see a shuffled list of songs you approve for Karaoke TV. Only verified, embeddable YouTube versions can be added.</p>
+              <p class="muted">Guests see an alphabetical list of approved karaoke videos. Import the popular song list in batches, or approve an individual video.</p>
               <form id="karaokeCatalogAddForm" class="karaoke-catalog-add-form">
                 <input id="karaokeCatalogArtist" aria-label="Artist name" type="text" maxlength="120" required placeholder="Artist" autocomplete="off" />
                 <input id="karaokeCatalogSong" aria-label="Song title" type="text" maxlength="160" required placeholder="Song title" autocomplete="off" />
                 <input id="karaokeCatalogVideo" aria-label="YouTube karaoke video link" type="url" required placeholder="YouTube karaoke URL" autocomplete="off" />
                 <button id="karaokeCatalogAddButton" type="submit" class="secondary-button">＋ Approve video</button>
               </form>
+              <div class="karaoke-catalog-add-form">
+                <button id="karaokeCatalogBulkButton" type="button" class="secondary-button">Find &amp; approve next 25 songs</button>
+                <button id="karaokeCatalogRetryButton" type="button" class="secondary-button">Retry skipped songs</button>
+              </div>
+              <p class="muted">Only matching public karaoke versions available in Canada and eligible for embedding are imported. YouTube search quotas may limit each day's imports.</p>
               <p id="karaokeCatalogNotice" class="karaoke-catalog-notice muted" role="status" aria-live="polite"></p>
               <div id="karaokeCatalogAdminList" class="karaoke-catalog-admin-list"></div>
             </section>

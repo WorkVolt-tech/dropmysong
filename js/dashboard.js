@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js';
+import { karaokeSuggestions } from './karaokeSuggestions.js';
 import { ETRANSFER_EMAIL, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { appBaseUrl, buildGuestUrl, escapeHtml, relativeTime, slugify } from './common.js';
 import { applyTranslations, getLanguage, initI18n, t } from './i18n.js';
@@ -819,6 +820,108 @@ async function approveCatalogEntry(artist, song, sourceUrl) {
     karaokeCatalogAddButton.disabled = false;
   }
 }
+
+
+const bulkCatalogButton = document.querySelector('#karaokeCatalogBulkButton');
+let bulkCatalogRunning = false;
+const candidateVideoIds = new Map([
+  ['Usher|U Got It Bad','a63mJJ1bi3I'],
+  ['Ne-Yo|So Sick','M3Q9A7QWWFI'],
+  ['SZA|Snooze','MM2EQbLou30'],
+  ['Les Cowboys Fringants|Les étoiles filantes','WGEj-ZS8i8U'],
+  ['Eminem|Lose Yourself','F-p2BQ4H1nA'],
+]);
+
+function catalogWords(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function catalogKey(row) {
+  return catalogWords(row.artist)+'|'+catalogWords(row.song);
+}
+function matchesCatalogSong(row, video) {
+  if (!video || video.privacy_status !== 'public' || video.upload_status !== 'processed'
+      || video.embeddable !== true || video.available_in_canada !== true) return false;
+  const title = ' '+catalogWords(video.title)+' ';
+  const artist = ' '+catalogWords(row.artist)+' ';
+  const song = ' '+catalogWords(row.song)+' ';
+  if (!title.includes(song)) return false;
+  // Do not guess at versions when artist credits or the actual song title differ.
+  const artistWords = artist.trim().split(' ').filter(w=>!['ft','feat','featuring','and','the','et'].includes(w));
+  if (!artistWords.length || !artistWords.every(w=>title.includes(' '+w+' '))) return false;
+  return !/\b(reaction|tutorial|review|live concert|official music video|with vocals|guide vocals|vocal cover)\b/.test(title)
+    && (/\bkaraoke\b/.test(title) || /\b(instrumental with lyrics|backing track)\b/.test(title));
+}
+
+async function bulkApproveCatalog() {
+  if (bulkCatalogRunning || catalogSaving || !session?.user?.id) return;
+  const ownerId = session.user.id;
+  const key = 'dms_karaoke_bulk_attempted_'+ownerId;
+  let attempted = new Set();
+  try { attempted = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+  await loadApprovedSongCatalog();
+  const known = new Set(approvedSongCatalog.map(catalogKey));
+  let pending = karaokeSuggestions.filter(row=>!known.has(catalogKey(row)) && !attempted.has(catalogKey(row)));
+  if (!pending.length) {
+    catalogNotice('All remaining songs were attempted. Clear skipped songs to retry missing versions.');
+    return;
+  }
+  // Keep some of YouTube's daily search allowance available for live DJ searches.
+  pending = pending.slice(0,25);
+  bulkCatalogRunning = true;
+  catalogSaving = true;
+  bulkCatalogButton.disabled = true;
+  karaokeCatalogAddButton.disabled = true;
+  let added = 0, skipped = 0, stopped = '';
+  try {
+    for (let i=0; i<pending.length; i++) {
+      if (session?.user?.id !== ownerId) { stopped = 'DJ session changed.'; break; }
+      const row = pending[i];
+      const rowKey = catalogKey(row);
+      catalogNotice('Checking '+(i+1)+'/'+pending.length+': '+row.artist+' — '+row.song+' · '+added+' added');
+      let match = null;
+      const videoId = candidateVideoIds.get(row.artist+'|'+row.song);
+      if (videoId) {
+        const {data,error} = await supabase.functions.invoke('youtube-search',{body:{action:'validate',video_id:videoId}});
+        if (error) { stopped = error.message || 'Validation unavailable.'; break; }
+        if (data?.valid && data?.karaoke_only === true && matchesCatalogSong(row,data.video)) match = data.video;
+      }
+      if (!match) {
+        const {data,error} = await supabase.functions.invoke('youtube-search',{body:{action:'search',query:row.artist+' '+row.song}});
+        if (error || !data || data.error) { stopped = data?.error || error?.message || 'YouTube unavailable or quota reached.'; break; }
+        if (data.karaoke_only !== true || data.filtered_for_embedding !== true) { stopped = 'Karaoke validation service is not ready.'; break; }
+        if (data.results?.length && data.results.some(v=>typeof v.available_in_canada !== 'boolean')) { stopped = 'Deploy the updated YouTube validation service first.'; break; }
+        match = (data.results || []).find(v=>matchesCatalogSong(row,v));
+      }
+      if (match) {
+        const url = canonicalYoutubeUrl(match.url);
+        if (!url) { stopped = 'Invalid video URL returned.'; break; }
+        const {error} = await supabase.from('dropmysong_karaoke_catalog').insert({
+          owner_id:ownerId, artist:row.artist, song:row.song, video_url:url
+        });
+        if (error) { stopped = error.message || 'Could not save approved video.'; break; }
+        added++;
+      } else { skipped++; }
+      attempted.add(rowKey);
+      try { localStorage.setItem(key,JSON.stringify([...attempted])); } catch {}
+    }
+  } catch(error) {
+    stopped = error?.message || 'Import interrupted.';
+  } finally {
+    bulkCatalogRunning = false;
+    catalogSaving = false;
+    bulkCatalogButton.disabled = false;
+    karaokeCatalogAddButton.disabled = false;
+    await loadApprovedSongCatalog();
+    catalogNotice(added+' verified videos added · '+skipped+' skipped.'+(stopped?' Stopped: '+stopped:' Run the next batch to continue.'), Boolean(stopped));
+  }
+}
+bulkCatalogButton?.addEventListener('click',bulkApproveCatalog);
+document.querySelector('#karaokeCatalogRetryButton')?.addEventListener('click',()=>{
+  if (bulkCatalogRunning || !session?.user?.id) return;
+  try {localStorage.removeItem('dms_karaoke_bulk_attempted_'+session.user.id);} catch {}
+  catalogNotice('Skipped songs can now be retried.');
+});
 
 async function approveRequestForCatalog(id, button) {
   const row = requests.find(item => item.id === id && item.request_type === 'karaoke');
