@@ -438,7 +438,7 @@ export default function GuestRequestForm({ event, slug, language }) {
     {options?.karaoke_enabled!==false && <div className="react-karaoke-catalog">
       <button type="button" className="react-karaoke-catalog-toggle" aria-expanded={catalogOpen} onClick={()=>setCatalogOpen(!catalogOpen)}>
         <strong>🎤 {language==='fr'?'Karaokés populaires':'Popular karaoke picks'}</strong>
-        <small>{language==='fr'?'20 suggestions · choisis une chanson':'20 suggestions · choose a song'}</small>
+        <small>{language==='fr'? `${shuffledCatalog.length} suggestions · choisis une chanson` : `${shuffledCatalog.length} suggestions · choose a song`}</small>
         <span aria-hidden="true">{catalogOpen?'⌃':'⌄'}</span>
       </button>
       {catalogOpen&&<div className="react-karaoke-catalog-body">
