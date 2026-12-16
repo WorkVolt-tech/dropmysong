@@ -69,12 +69,12 @@ let pendingPlayRequestId = '';
 let youtubeLoadSerial = 0;
 let loadingVideoId = '';
 let playStartTimer = null;
-let playAttemptSerial = 0;
-let lastControlKey = '';
-let startRequested = false;
+let playbackAttempt = 0;
+let lastControl = null;
 let loadedRequestId = '';
-let refreshInFlight = false;
-let refreshAgain = false;
+let refreshRunning = false;
+let refreshQueued = false;
+let playRequested = false;
 const karaokeControlChannel = 'BroadcastChannel' in window ? new BroadcastChannel('dropmysong-karaoke-control') : null;
 
 const tvStates = {
@@ -154,7 +154,7 @@ function setTvState(state) {
   stateBadge.textContent = config.badge;
   stateBadge.className = `karaoke-state-badge ${state}`;
   videoHint.textContent = config.hint || '';
-  const manualAvailable = state === 'blocked' && !!currentVideoId;
+  const manualAvailable = ['called', 'blocked', 'paused', 'stopped'].includes(state) && !!currentVideoId;
   manualPlayButton.classList.toggle('hidden', !manualAvailable);
   manualPlayButton.textContent = state === 'paused' ? '▶ Resume on this TV'
     : state === 'stopped' ? '▶ Restart on this TV'
@@ -242,64 +242,60 @@ function loadYoutubeApi() {
   return youtubeApiReady;
 }
 
-// Keep the command pending until the iframe is ready, and allow slow TV
-// connections to buffer. Never require a second click on the normal path.
-function cancelPlaybackAttempt() {
+// Start through the original YouTube IFrame API, retaining a local fallback
+// only when the TV browser actually rejects audible autoplay.
+function cancelStart() {
   clearTimeout(playStartTimer);
-  playAttemptSerial++;
-  startRequested = false;
+  playbackAttempt++;
+  playRequested = false;
 }
-
-function attemptPlayback(restart = false, fresh = false) {
-  if (!currentRequestId || !currentVideoId) return;
-  startRequested = true;
+function attemptPlayback(restart = false) {
+  if (!currentRequestId) return;
   if (!youtubePlayer || !youtubePlayerReady) {
     pendingPlayRequestId = currentRequestId;
     setTvState('starting');
     return;
   }
-  clearTimeout(playStartTimer);
-  const attempt = ++playAttemptSerial;
+  cancelStart();
+  playRequested = true;
+  const serial = playbackAttempt;
   const requestId = currentRequestId;
   const videoId = currentVideoId;
+  const player = youtubePlayer;
   let retries = 0;
+  const stillCurrent = () => serial === playbackAttempt && requestId === currentRequestId &&
+    videoId === currentVideoId && player === youtubePlayer && playRequested;
   setTvState('starting');
-  const valid = () => attempt === playAttemptSerial &&
-    requestId === currentRequestId && videoId === currentVideoId && startRequested;
-  const issue = (first = false) => {
-    if (!valid()) return;
+  function play(first = false) {
+    if (!stillCurrent()) return;
     try {
-      youtubePlayer.unMute?.();
-      if (first && (fresh || restart)) {
-        youtubePlayer.loadVideoById({ videoId, startSeconds: 0 });
-      } else {
-        youtubePlayer.playVideo();
-      }
-    } catch (error) {
-      console.warn('Karaoke TV playback attempt failed', error);
-    }
-  };
-  const check = () => {
-    if (!valid()) return;
+      // Preserve the normal, already-loaded YouTube video and its position.
+      if (first && restart) player.seekTo(0, true);
+      player.unMute?.();
+      player.playVideo();
+    } catch (error) { console.warn('Karaoke TV playback attempt failed', error); }
+  }
+  function check() {
+    if (!stillCurrent() || stateBadge.classList.contains('fallback')) return;
     let state;
-    try { state = youtubePlayer.getPlayerState?.(); } catch {}
+    try { state = player.getPlayerState?.(); } catch {}
     if (state === window.YT?.PlayerState?.PLAYING) {
       setTvState('playing');
       sendRemoteHeartbeat();
       return;
     }
-    if (stateBadge.classList.contains('fallback')) return;
     if (retries++ < 3) {
-      // Do not restart the video during buffering; retry the play command only.
-      if (state !== window.YT?.PlayerState?.BUFFERING) issue();
-      playStartTimer = setTimeout(check, 4000);
+      if (state !== window.YT?.PlayerState?.BUFFERING) play();
+      playStartTimer = setTimeout(check, 3000);
       return;
     }
+    playRequested = false;
     setTvState('blocked');
     sendRemoteHeartbeat();
-  };
-  issue(true);
-  playStartTimer = setTimeout(check, 4000);
+  }
+  play(true);
+  if (!stateBadge.classList.contains('playing')) playStartTimer = setTimeout(check, 3000);
+  sendRemoteHeartbeat();
 }
 
 
@@ -324,25 +320,23 @@ function closeDirectYoutubeWindow() {
 }
 
 function stopVideo(preservePending = false) {
-  if (!youtubePlayerReady || !youtubePlayer) youtubeLoadSerial++;
+  youtubeLoadSerial++;
   loadingVideoId = '';
-  cancelPlaybackAttempt();
+  cancelStart();
   loadedRequestId = '';
   currentVideoId = '';
   currentYoutubeUrl = '';
   currentRequestId = '';
+  youtubePlayerReady = false;
   if (!preservePending) pendingPlayRequestId = '';
   hideFallback();
   closeDirectYoutubeWindow();
-  // Reuse a ready iframe across singers so its playback permission survives.
-  if (youtubePlayerReady && youtubePlayer) {
-    try { youtubePlayer.stopVideo(); } catch {}
-  } else {
-    try { youtubePlayer?.destroy?.(); } catch {}
-    youtubePlayer = null;
-    youtubePlayerReady = false;
-    playerElement.replaceChildren();
-  }
+  try {
+    youtubePlayer?.stopVideo?.();
+    youtubePlayer?.destroy?.();
+  } catch {}
+  youtubePlayer = null;
+  playerElement.replaceChildren();
   playerElement.classList.add('hidden');
   playbackOverlay.classList.add('hidden');
   empty.classList.remove('hidden');
@@ -355,33 +349,12 @@ async function loadVideo(url) {
     stopVideo(Boolean(pendingPlayRequestId));
     return false;
   }
-  if (videoId === currentVideoId && loadedRequestId === currentRequestId &&
-      (youtubePlayer || loadingVideoId === videoId)) return true;
-
-  // A new singer may request the same video: cue it again, never inherit play.
-  if (youtubePlayer && youtubePlayerReady) {
-    cancelPlaybackAttempt();
-    currentVideoId = videoId;
-    loadedRequestId = currentRequestId;
-    currentYoutubeUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId);
-    closeDirectYoutubeWindow();
-    hideFallback();
-    empty.classList.add('hidden');
-    playerElement.classList.remove('hidden');
-    try {
-      youtubePlayer.cueVideoById({ videoId, startSeconds: 0 });
-      setTvState('called');
-      return true;
-    } catch {
-      try { youtubePlayer.destroy(); } catch {}
-      youtubePlayer = null;
-      youtubePlayerReady = false;
-    }
-  }
+  if (videoId === currentVideoId && loadedRequestId === currentRequestId && (youtubePlayer || loadingVideoId === videoId)) return true;
 
   const serial = ++youtubeLoadSerial;
-  cancelPlaybackAttempt();
+  cancelStart();
   loadingVideoId = videoId;
+  loadedRequestId = currentRequestId;
   youtubePlayerReady = false;
   try { youtubePlayer?.destroy?.(); } catch {}
   youtubePlayer = null;
@@ -389,7 +362,6 @@ async function loadVideo(url) {
   closeDirectYoutubeWindow();
   hideFallback();
   currentVideoId = videoId;
-  loadedRequestId = currentRequestId;
   currentYoutubeUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   empty.classList.add('hidden');
   playerElement.classList.remove('hidden');
@@ -398,19 +370,10 @@ async function loadVideo(url) {
   try {
     await loadYoutubeApi();
     if (serial !== youtubeLoadSerial || currentVideoId !== videoId) return false;
-    // Set autoplay delegation before loading the cross-origin iframe.
-    // Keep the same iframe for subsequent singers.
-    const mount = document.createElement('iframe');
+    // YouTube replaces the mount node with its iframe. Never pass the stable
+    // playerElement wrapper itself, otherwise subsequent songs cannot mount.
+    const mount = document.createElement('div');
     mount.id = `karaokeYoutubeMount-${serial}`;
-    mount.title = 'YouTube karaoke player';
-    mount.width = '100%';
-    mount.height = '100%';
-    mount.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-    mount.allowFullscreen = true;
-    mount.referrerPolicy = 'strict-origin-when-cross-origin';
-    const embed = new URL('https://www.youtube.com/embed/' + encodeURIComponent(videoId));
-    embed.search = new URLSearchParams({ enablejsapi: '1', autoplay: '0', playsinline: '1', rel: '0', origin: window.location.origin }).toString();
-    mount.src = embed.toString();
     playerElement.replaceChildren(mount);
 
     youtubePlayer = new window.YT.Player(mount, {
@@ -424,13 +387,18 @@ async function loadVideo(url) {
         origin: window.location.origin,
       },
       events: {
-        onReady: () => {
+        onReady: event => {
           if (serial !== youtubeLoadSerial) return;
+          const iframe = event.target.getIframe?.();
+          if (iframe) {
+            iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+            iframe.setAttribute('allowfullscreen', '');
+          }
           youtubePlayerReady = true;
           loadingVideoId = '';
           if (pendingPlayRequestId && pendingPlayRequestId === currentRequestId) {
             pendingPlayRequestId = '';
-            attemptPlayback(false, true);
+            attemptPlayback();
           } else {
             setTvState('called');
           }
@@ -439,10 +407,9 @@ async function loadVideo(url) {
         onStateChange: event => {
           if (serial !== youtubeLoadSerial) return;
           const state = Number(event.data);
-          if (!currentRequestId || !currentVideoId) return;
           if (state === window.YT.PlayerState.PLAYING) {
-            if (!startRequested && stateBadge.classList.contains('called')) {
-              try { youtubePlayer.pauseVideo(); } catch {}
+            if (!playRequested && ['called','stopped','paused'].some(name=>stateBadge.classList.contains(name))) {
+              try { event.target.pauseVideo(); } catch {}
               return;
             }
             clearTimeout(playStartTimer);
@@ -455,7 +422,7 @@ async function loadVideo(url) {
               sendRemoteHeartbeat();
             }
           } else if (state === window.YT.PlayerState.ENDED) {
-            clearTimeout(playStartTimer);
+            cancelStart();
             setTvState('finished');
             sendRemoteHeartbeat();
           }
@@ -463,15 +430,15 @@ async function loadVideo(url) {
         onAutoplayBlocked: () => {
           if (serial !== youtubeLoadSerial) return;
           if (youtubePlayer?.getPlayerState?.() === window.YT?.PlayerState?.PLAYING) return;
-          // A blocked event can arrive during startup. Let the retry cycle finish.
-          if (startRequested) return;
-          clearTimeout(playStartTimer);
+          // Do not interrupt a pending retry. A genuine block is shown after retries.
+          if (playRequested) return;
+          if (!stateBadge.classList.contains('starting')) return;
           setTvState('blocked');
           sendRemoteHeartbeat();
         },
         onError: event => {
           if (serial !== youtubeLoadSerial) return;
-          cancelPlaybackAttempt();
+          cancelStart();
           const code = Number(event.data);
           if (code === 101 || code === 150 || code === 153) {
             showFallback('This YouTube video cannot play embedded on this TV. Choose another version or open it on YouTube.');
@@ -484,6 +451,8 @@ async function loadVideo(url) {
         },
       },
     });
+    const iframe = youtubePlayer.getIframe?.();
+    if (iframe) iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
     return true;
   } catch (error) {
     if (serial !== youtubeLoadSerial) return false;
@@ -550,14 +519,13 @@ async function loadEvent() {
 }
 
 async function refreshStage() {
-  if (refreshInFlight) { refreshAgain = true; return; }
-  refreshInFlight = true;
+  if (refreshRunning) { refreshQueued = true; return; }
+  refreshRunning = true;
   try { await refreshStageOnce(); } finally {
-    refreshInFlight = false;
-    if (refreshAgain) { refreshAgain = false; void refreshStage(); }
+    refreshRunning = false;
+    if (refreshQueued) { refreshQueued = false; void refreshStage(); }
   }
 }
-
 async function refreshStageOnce() {
   let data, error;
   if (pairedTvMode) {
@@ -612,7 +580,7 @@ async function refreshStageOnce() {
     if (playable) {
       if (pendingPlayRequestId === currentRequestId && youtubePlayerReady) {
         pendingPlayRequestId = '';
-        attemptPlayback(false, true);
+        attemptPlayback();
       }
     } else {
       videoHint.textContent = 'No YouTube karaoke video is assigned yet. Set one from the DJ Dashboard.';
@@ -626,9 +594,14 @@ async function refreshStageOnce() {
 function handleKaraokeControl(message) {
   if (!message || !['play', 'pause', 'restart', 'stop'].includes(message.action)) return;
   if (message.event_id !== eventId) return;
-  const controlKey = [message.action, message.request_id, message.sent_at].join(':');
-  if (controlKey === lastControlKey) return;
-  lastControlKey = controlKey;
+  // The same command may arrive by realtime, local storage, and BroadcastChannel.
+  const sentAt = Number(message.sent_at) || 0;
+  if (lastControl && sentAt && sentAt <= lastControl.sent_at) {
+    sendRemoteHeartbeat();
+    return;
+  }
+  lastControl = { action: message.action, request_id: message.request_id, sent_at: sentAt };
+  sendRemoteHeartbeat();
 
   if (message.request_id !== currentRequestId) {
     // The DJ can press Start before the TV receives the singer status update.
@@ -649,19 +622,17 @@ function handleKaraokeControl(message) {
       setTvState('starting');
     } else {
       pendingPlayRequestId = '';
-      cancelPlaybackAttempt();
-      setTvState(message.action === 'pause' ? 'paused' : 'stopped');
+      cancelStart();
     }
     return;
   }
 
   if (message.action === 'play' || message.action === 'restart') {
-    const fresh = stateBadge.classList.contains('called') || stateBadge.classList.contains('stopped');
-    attemptPlayback(message.action === 'restart', fresh);
+    attemptPlayback(message.action === 'restart');
     return;
   }
 
-  cancelPlaybackAttempt();
+  cancelStart();
   pendingPlayRequestId = '';
   try {
     if (message.action === 'pause') {
@@ -693,6 +664,7 @@ function sendRemoteHeartbeat() {
         stateBadge.classList.contains('called') ? 'ready' :
         stateBadge.classList.contains('paused') ? 'paused' : 'idle',
       sent_at: Date.now(),
+      control_ack: lastControl,
     },
   }).catch(() => {});
 }
@@ -742,7 +714,7 @@ function startRealtime() {
 manualPlayButton.addEventListener('click', () => {
   // This local TV button supplies the user activation required on devices
   // that block scripted YouTube playback from a remote DJ/MC command.
-  attemptPlayback(false, false);
+  attemptPlayback(stateBadge.classList.contains('stopped'));
 });
 
 openYoutubeFallback.addEventListener('click', () => {
