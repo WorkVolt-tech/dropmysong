@@ -1,4 +1,4 @@
-// Curated karaoke suggestions shown to every guest who scans an event QR.
+// Curated song ideas for DJ-side video import.
 // Suggestions are song ideas, NOT validated YouTube videos. Only the DJ's
 // explicitly approved catalog includes a checked karaoke video URL.
 export const karaokeSuggestions = Object.freeze([
@@ -264,22 +264,13 @@ function songKey(row) {
 }
 
 /**
- * Merge public song ideas with the DJ's actual approved video catalog.
- * An approved row with the same song replaces the suggestion, carrying
- * the real validated URL. Never label an unapproved idea "TV ready".
+ * Only show approved rows to guests; the master suggestions are for import.
+ * Guests can still manually request any title.
  */
 export function mergeKaraokeCatalog(approved = []) {
   const entries = new Map();
-  karaokeSuggestions.forEach((row, index) => {
-    entries.set(songKey(row), {
-      ...row,
-      id: `karaoke-suggestion-${index + 1}`,
-      video_url: '',
-      approved: false,
-    });
-  });
   (approved || []).forEach(row => {
-    if (!row?.artist || !row?.song) return;
+    if (!row?.artist || !row?.song || !/^https:\/\/(www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:&|$)/i.test(row.video_url || '') && !/^https:\/\/youtu\.be\/[A-Za-z0-9_-]{11}(?:[?&]|$)/i.test(row.video_url || '')) return;
     const key = songKey(row);
     entries.set(key, {
       id: row.id || `karaoke-approved-${entries.size + 1}`,
