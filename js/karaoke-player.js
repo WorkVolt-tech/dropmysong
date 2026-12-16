@@ -75,6 +75,7 @@ let loadedRequestId = '';
 let refreshRunning = false;
 let refreshQueued = false;
 let playRequested = false;
+let actualAutoplayBlock = false;
 const karaokeControlChannel = 'BroadcastChannel' in window ? new BroadcastChannel('dropmysong-karaoke-control') : null;
 
 const tvStates = {
@@ -154,7 +155,7 @@ function setTvState(state) {
   stateBadge.textContent = config.badge;
   stateBadge.className = `karaoke-state-badge ${state}`;
   videoHint.textContent = config.hint || '';
-  const manualAvailable = ['called', 'blocked', 'paused', 'stopped'].includes(state) && !!currentVideoId;
+  const manualAvailable = state === 'blocked' && !!currentVideoId;
   manualPlayButton.classList.toggle('hidden', !manualAvailable);
   manualPlayButton.textContent = state === 'paused' ? '▶ Resume on this TV'
     : state === 'stopped' ? '▶ Restart on this TV'
@@ -258,6 +259,7 @@ function attemptPlayback(restart = false) {
   }
   cancelStart();
   playRequested = true;
+  actualAutoplayBlock = false;
   const serial = playbackAttempt;
   const requestId = currentRequestId;
   const videoId = currentVideoId;
@@ -271,7 +273,8 @@ function attemptPlayback(restart = false) {
     try {
       // Preserve the normal, already-loaded YouTube video and its position.
       if (first && restart) player.seekTo(0, true);
-      player.unMute?.();
+      // An unsupported volume operation must never prevent the play command.
+      try { player.unMute?.(); } catch {}
       player.playVideo();
     } catch (error) { console.warn('Karaoke TV playback attempt failed', error); }
   }
@@ -291,6 +294,11 @@ function attemptPlayback(restart = false) {
     }
     playRequested = false;
     setTvState('blocked');
+    if (!actualAutoplayBlock) {
+      playbackTitle.textContent = 'Playback did not respond.';
+      playbackCopy.textContent = 'The DJ command arrived, but YouTube did not report playback. Retry Start from the DJ Dashboard.';
+      videoHint.textContent = 'Start command received; YouTube did not begin playback.';
+    }
     sendRemoteHeartbeat();
   }
   play(true);
@@ -430,6 +438,7 @@ async function loadVideo(url) {
         onAutoplayBlocked: () => {
           if (serial !== youtubeLoadSerial) return;
           if (youtubePlayer?.getPlayerState?.() === window.YT?.PlayerState?.PLAYING) return;
+          actualAutoplayBlock = true;
           // Do not interrupt a pending retry. A genuine block is shown after retries.
           if (playRequested) return;
           if (!stateBadge.classList.contains('starting')) return;
@@ -527,7 +536,7 @@ async function refreshStage() {
   }
 }
 async function refreshStageOnce() {
-  let data, error;
+  let data, error, persistedControl;
   if (pairedTvMode) {
     // TV-only session: never require a DJ password or expose unrelated requests.
     const response = await supabase.rpc('get_dropmysong_tv_stage', { p_secret: pairedTvSecret });
@@ -538,15 +547,19 @@ async function refreshStageOnce() {
       return;
     }
     data = response.data?.rows || [];
+    persistedControl = response.data?.control;
   } else {
-    const response = await supabase
+    const [response, controlResponse] = await Promise.all([supabase
       .from('song_requests')
       .select('id,artist,song,requester_name,status,sort_order,created_at,song_url,karaoke_video_url')
       .eq('event_id', eventId)
       .eq('request_type', 'karaoke')
       .in('status', ['accepted', 'playing'])
       .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true }),
+      supabase.from('events').select('karaoke_control').eq('id',eventId).maybeSingle()
+    ]);
+    persistedControl = controlResponse.data?.karaoke_control;
     data = response.data;
     error = response.error;
   }
@@ -587,6 +600,12 @@ async function refreshStageOnce() {
     }
   }
 
+  // Replay only a recent, matching command. Do not autoplay a merely called singer.
+  if (current && persistedControl?.request_id === current.id &&
+      persistedControl.event_id === eventId &&
+      Math.abs(Date.now() - Number(persistedControl.sent_at)) < 45000) {
+    handleKaraokeControl(persistedControl);
+  }
   nextSinger.textContent = next?.requester_name || '—';
   nextSong.textContent = next ? `${next.artist} — ${next.song}` : 'Queue is waiting.';
 }
@@ -665,6 +684,7 @@ function sendRemoteHeartbeat() {
         stateBadge.classList.contains('paused') ? 'paused' : 'idle',
       sent_at: Date.now(),
       control_ack: lastControl,
+      autoplay_blocked: actualAutoplayBlock,
     },
   }).catch(() => {});
 }
@@ -700,7 +720,7 @@ function startRealtime() {
     }, () => refreshStage())
     .subscribe();
 
-  pollingTimer = setInterval(refreshStage, 5000);
+  pollingTimer = setInterval(refreshStage, 2000);
 
   karaokeControlChannel?.addEventListener('message', event => handleKaraokeControl(event.data));
   window.addEventListener('storage', event => {
