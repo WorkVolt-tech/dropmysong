@@ -1311,8 +1311,8 @@ function sendKaraokeControl(action, requestId = null) {
     showDashboardNotice(
       connected
         ? (getLanguage() === 'fr'
-            ? 'Commande envoyée à la TV. Vérifiez « En lecture »; sinon appuyez sur Lecture sur la TV.'
-            : 'Play command sent. Look for “Karaoke playing” on the TV status; otherwise tap Start on the TV.')
+            ? 'Commande envoyée à la TV. Le démarrage est automatique; vérifiez l’état de lecture.'
+            : 'Play command sent. Karaoke starts automatically; check the TV playback status.')
         : (getLanguage() === 'fr'
             ? 'TV non connectée. Ouvrez Karaoke TV et connectez-vous sur cet appareil.'
             : 'Karaoke TV is not connected. Open Karaoke TV and sign in on that device.'),
