@@ -121,7 +121,7 @@ function renderKaraokeLibrary() {
   karaokeLibraryClear.textContent = karaokeText('Change', 'Changer');
   const footnote = karaokeLibraryPanel.querySelector('.karaoke-library-footnote');
   footnote.textContent = karaokeText(
-    'Choose a karaoke video or enter any artist and song manually below. TV-approved versions have passed the DJ's video checks.',
+    'Choose a karaoke video or enter any artist and song manually below. TV-approved versions have passed video checks.',
     'Choisis une vidéo karaoké ou saisis un artiste et une chanson manuellement ci-dessous. Les versions approuvées ont passé les vérifications du DJ.'
   );
 
